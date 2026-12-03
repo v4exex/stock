@@ -1,0 +1,28 @@
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+import logging
+import time
+
+app = FastAPI()
+logger = logging.getLogger('uvicorn.error')
+
+# 요청마다 주소 · 상태 · 걸린 시간을 한 줄로
+@app.middleware('http')
+async def log_requests(request: Request, call_next):
+  start = time.perf_counter()
+  response = await call_next(request)
+  ms = (time.perf_counter() - start) * 1000
+  logger.info(f'{request.method} {request.url.path} {response.status_code} {ms:.1f}ms')
+  return response
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['http://localhost:5173'],
+    allow_headers=['Authorization', 'Content-Type'],
+    allow_credentials=True,
+    allow_methods=['*'],
+)
+
+@app.get('/api/health')
+def health():
+  return {'status': 'ok'}
