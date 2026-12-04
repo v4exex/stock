@@ -1,7 +1,7 @@
 # rn기법.md 4절 가격표 (테스트 정답지)와 14절 1~4번
 import pytest
 
-from rn_price import arm_price, line_pairs, rn_lines, second_buy_prices, zone_price
+from rn_price import arm_price, line_pairs, rn_lines, second_buy_price, zone_price
 
 # (U, arm, L, zone, 2차 강의값)
 PRICE_TABLE = [
@@ -35,12 +35,12 @@ def test_line_pairs_match_table():
 def test_prices_match_table(upper, arm, lower, zone, second):
   assert arm_price(upper) == arm
   assert zone_price(lower) == zone
-  # 표의 2차 값은 -20% 한 가격 = 3분할의 가운데. 강사 반올림이 있어 ±0.5%
-  assert second_buy_prices(zone)[1] == pytest.approx(second, rel=0.005)
+  # 표의 2차 값은 zone_price의 -20%. 강사 반올림이 있어 ±0.5%
+  assert second_buy_price(zone) == pytest.approx(second, rel=0.005)
 
-def test_second_buy_three_levels_round_down():
-  # 1,041 × 0.83 / 0.80 / 0.77 = 864.03 / 832.8 / 801.57
-  assert second_buy_prices(1_041) == (864, 832, 801)
+def test_second_buy_price_rounds_down_to_tick():
+  # 1,041 × 0.80 = 832.8 → 832 (2천 미만은 1원 단위)
+  assert second_buy_price(1_041) == 832
 
 def test_no_lines_below_1000():
   assert rn_lines(999) == []

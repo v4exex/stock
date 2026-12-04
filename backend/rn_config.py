@@ -6,4 +6,4 @@ MIN_LINE = 1_000
 
 ARM_PCT = Decimal('0.96')
 ZONE_PCT = Decimal('1.04')
-SECOND_BUY_LEVELS = (Decimal('0.83'), Decimal('0.80'), Decimal('0.77'))
+SECOND_BUY_PCT = Decimal('0.80')

@@ -2,7 +2,7 @@
 from decimal import Decimal
 from itertools import count, takewhile
 
-from rn_config import ARM_PCT, LADDER, MIN_LINE, SECOND_BUY_LEVELS, ZONE_PCT
+from rn_config import ARM_PCT, LADDER, MIN_LINE, SECOND_BUY_PCT, ZONE_PCT
 from tick import ceil_to_tick, floor_to_tick
 
 def _all_lines():
@@ -28,6 +28,6 @@ def zone_price(lower: int) -> int:
   # 1차 매수가 L × 1.04, 호가 내림
   return floor_to_tick(lower * ZONE_PCT)
 
-def second_buy_prices(fill_price: int) -> tuple[int, ...]:
-  # 2차 3분할 매수가: 1차 실제 체결가 × 0.83 / 0.80 / 0.77, 호가 내림
-  return tuple(floor_to_tick(Decimal(fill_price) * level) for level in SECOND_BUY_LEVELS)
+def second_buy_price(zone: int) -> int:
+  # 2차 매수가: 원래 기준가 zone_price × 0.80, 호가 내림
+  return floor_to_tick(Decimal(zone) * SECOND_BUY_PCT)
