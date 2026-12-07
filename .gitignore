@@ -260,3 +260,6 @@ media/
 # 화면(Vite)
 node_modules/
 dist/
+
+# KIS 접근토큰 캐시
+backend/.kis_token.json
