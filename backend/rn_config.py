@@ -23,4 +23,7 @@ FIRST_BUY_PCT = Decimal(1) / (MAX_POSITIONS * (1 + SECOND_BUY_MULTIPLIER))  # �
 HOLD_DAYS_CHOICES = (60, 90)  # 1차 주문 때 종목별로 고른다 (달력일)
 HOLD_DAYS_DEFAULT = 90
 
+TAKE_PROFIT_STEPS = (Decimal('0.07'), Decimal('0.135'), Decimal('0.20'))  # 백테스트 익절: 평단 대비 이 수익률마다 1/3씩 (9절)
+BREAKEVEN_TRIGGER = Decimal('0.15')  # 백테스트 B · C 가정: 평단 대비 이만큼 고가에 오른 뒤 종가가 평단 이하면 정리 (9절)
+
 PRICE_LIMIT_PCT = Decimal('0.30')  # 가격제한폭: 전일 종가 ±30%. 이 밖의 주문 가격은 받지 않는다 (12절 가격 직접 입력)
