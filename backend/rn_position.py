@@ -164,6 +164,18 @@ def _proceeds(trades: tuple[Trade, ...]) -> float:
 def _invested(trades: tuple[Trade, ...]) -> int:
   return sum(b.amount for t in trades for b in t.buys)
 
+def scenario_pnl(trades: tuple[Trade, ...]) -> float | None:
+  # 한 신호에서 나온 거래의 손익(원, 수수료 · 세금 전). 청산이 끝나지 않았으면 None
+  if not all(t.closed for t in trades):
+    return None
+  return _proceeds(trades) - _invested(trades)
+
+def scenario_end(trades: tuple[Trade, ...]) -> date | None:
+  # 마지막 청산일. 끝나지 않았으면 None (데이터 끝까지 슬롯을 차지한다)
+  if not all(t.closed for t in trades):
+    return None
+  return max(e.date for t in trades for e in t.exits)
+
 def gross_return(trade: Trade) -> float | None:
   # 수수료 · 세금 전 수익률 (투입 금액 기준). 청산이 끝나지 않았으면 None
   return scenario_return((trade,))

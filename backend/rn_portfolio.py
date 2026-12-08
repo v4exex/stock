@@ -1,0 +1,85 @@
+# 포트폴리오 시뮬레이션 (rn기법.md 9절, 백테스트용). 순수 함수
+# 신호 하나(1 · 2차 합쳐 원금의 3/9를 예약)가 끝날 때까지 슬롯 하나를 차지한다. 슬롯이 N개라 현금 부족은 생기지 않고, 어떤 신호를 받느냐만 남는다
+# 근사: 주수는 분수로 계산한다(1차로 1주도 못 사는 종목만 건너뛴다). 수수료 · 세금은 아직 없다
+from collections import Counter
+from datetime import date
+from decimal import Decimal
+from typing import Callable, NamedTuple
+
+from rn_config import HOLD_DAYS_DEFAULT, MAX_POSITIONS, SECOND_BUY_MULTIPLIER, TAKE_PROFIT_STEPS
+from rn_fill import Entry
+from rn_position import Trade, scenario_end, scenario_pnl, simulate_scenario
+
+class Candidate(NamedTuple):
+  code: str
+  entry: Entry
+  day_row: dict        # 체결일 일봉 (우선순위 계산용)
+  rows: list[dict]     # 그 종목의 쓸 수 있는 전체 일봉 (날짜순)
+
+class Accepted(NamedTuple):
+  code: str
+  trades: tuple[Trade, ...]
+  end: date | None     # 마지막 청산일. None이면 데이터 끝까지 열려 있다
+
+class PortfolioResult(NamedTuple):
+  accepted: tuple[Accepted, ...]
+  rejected: Counter    # 사유별 건수: '보유 중' · '한도' · '1주 미만'
+
+def unit_for(capital: int, max_positions: int) -> int:
+  # 1차 금액 = 원금 ÷ (종목 수 × (1 + 2차 배수)). 정수 나눗셈 (rn_order_plan과 같은 이유)
+  return capital // (max_positions * (1 + SECOND_BUY_MULTIPLIER))
+
+def _change_ratio(row: dict) -> float:
+  # 체결일의 전일 대비 등락률 (기준가 대비). 더 많이 떨어진 쪽이 작다
+  base = row['stck_clpr'] - (row['prdy_vrss'] or 0)
+  return (row['prdy_vrss'] or 0) / base if base else 0.0
+
+# 같은 날 신호가 한도보다 많을 때 정렬 키 (작은 쪽이 먼저). 과거 시가총액이 없어 시총순은 하지 않는다
+PRIORITIES: dict[str, Callable[[Candidate], object]] = {
+  'value': lambda c: -c.day_row['acml_tr_pbmn'],   # 거래대금이 큰 순
+  'drop': lambda c: _change_ratio(c.day_row),      # 많이 떨어진 순
+  'code': lambda c: c.code,                        # 기준선: 종목코드순 (임의 순서와 같다)
+}
+
+def _active(accepted: list[Accepted], day: date) -> list[Accepted]:
+  # 끝나는 날(시가 청산 · 장중 익절)에는 아직 슬롯을 쓴다고 본다 (보수적)
+  return [a for a in accepted if a.end is None or a.end >= day]
+
+def _reject_reason(cand: Candidate, active: list[Accepted], max_positions: int, unit: int) -> str | None:
+  if any(a.code == cand.code for a in active):
+    return '보유 중'
+  if len(active) >= max_positions:
+    return '한도'
+  if unit < cand.entry.price:
+    return '1주 미만'
+  return None
+
+def run_portfolio(candidates: list[Candidate], capital: int, max_positions: int = MAX_POSITIONS, priority: str = 'value',
+                  mode: str = 'B', hold_days: int = HOLD_DAYS_DEFAULT, steps: tuple[Decimal, ...] = TAKE_PROFIT_STEPS) -> PortfolioResult:
+  # 날짜순(같은 날은 우선순위순)으로 신호를 보며 슬롯이 비어 있으면 받는다
+  unit = unit_for(capital, max_positions)
+  ordered = sorted(candidates, key=lambda c: (c.entry.date, PRIORITIES[priority](c)))
+  accepted: list[Accepted] = []
+  rejected: Counter = Counter()
+  for cand in ordered:
+    reason = _reject_reason(cand, _active(accepted, cand.entry.date), max_positions, unit)
+    if reason:
+      rejected[reason] += 1
+      continue
+    trades = simulate_scenario(cand.entry, cand.rows, mode, hold_days, steps, unit)
+    accepted.append(Accepted(cand.code, trades, scenario_end(trades)))
+  return PortfolioResult(tuple(accepted), rejected)
+
+class Summary(NamedTuple):
+  count: int
+  closed: int
+  open: int
+  wins: int
+  pnl: float            # 청산된 거래의 손익 합 (원)
+  return_on_capital: float
+
+def summarize(result: PortfolioResult, capital: int) -> Summary:
+  pnls = [scenario_pnl(a.trades) for a in result.accepted]
+  closed = [p for p in pnls if p is not None]
+  total = sum(closed)
+  return Summary(len(pnls), len(closed), len(pnls) - len(closed), sum(1 for p in closed if p > 0), total, total / capital)
