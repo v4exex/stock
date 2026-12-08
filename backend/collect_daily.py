@@ -6,7 +6,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from database import engine
-from kis_daily import fetch_range
+from kis_daily import fetch_page, fetch_range
 from models import DailyPrice
 
 def upsert_rows(session: Session, rows: list[dict]) -> int:
@@ -17,8 +17,8 @@ def upsert_rows(session: Session, rows: list[dict]) -> int:
   session.execute(stmt.on_conflict_do_update(index_elements=['stck_shrn_iscd', 'stck_bsop_date'], set_=updates))
   return len(rows)
 
-def collect(code: str, start: date, end: date) -> int:
-  rows = fetch_range(code, start, end)
+def collect(code: str, start: date, end: date, fetch=fetch_page) -> int:
+  rows = fetch_range(code, start, end, fetch=fetch)
   with Session(engine) as session, session.begin():
     return upsert_rows(session, rows)
 
