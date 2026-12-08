@@ -1,0 +1,46 @@
+# 전 종목 스크리너 (rn기법.md 7절). 일봉 → 선 상태 · 신호 후 미매수 → "내일 후보". 순수 함수
+# 분할은 12절대로 처리한다: 마지막 분할일부터 상태를 새로 계산하고, 분할일 하루의 신호는 건너뛴다
+from datetime import date
+
+from daily_clean import drop_halted, since_last_split, split_dates
+from rn_candidate import Candidate, pick_candidate
+from rn_missed import track_missed
+from rn_state import Candle, scan
+
+Row = dict
+
+def to_candles(rows: list[Row]) -> list[Candle]:
+  return [Candle(r['stck_bsop_date'], r['stck_hgpr'], r['stck_lwpr']) for r in rows]
+
+def _usable_rows(rows: list[Row]) -> tuple[list[Row], date | None]:
+  # 분할 감지는 정지 봉을 거르기 전에 한다. (쓸 일봉, 마지막 분할일)
+  dates = split_dates(rows)
+  return drop_halted(since_last_split(rows)), (dates[-1] if dates else None)
+
+def is_current(rows: list[Row], as_of: date) -> bool:
+  # 기준일에 정상 거래된 종목만 본다 (거래정지 · 데이터 누락 종목의 옛 후보를 막는다)
+  return bool(rows) and rows[-1]['stck_bsop_date'] == as_of and rows[-1]['acml_vol'] > 0
+
+def screen_stock(rows: list[Row]) -> tuple[Candidate | None, int | None]:
+  # 날짜순 일봉 → (후보 선 하나 또는 None, 마지막 종가)
+  usable, split_day = _usable_rows(rows)
+  if not usable:
+    return None, None
+  candles = to_candles(usable)
+  signals, armed = scan(candles)
+  signals = [s for s in signals if s.date != split_day]
+  missed = track_missed(candles, signals)
+  close = usable[-1]['stck_clpr']
+  return pick_candidate(armed, close, missed), close
+
+def screen_all(universe: list[dict], rows_by_code: dict[str, list[Row]], as_of: date) -> list[dict]:
+  # 유니버스 종목마다 후보를 구해 종목 정보와 붙이고, 종가와 거리가 가까운 순으로 돌려준다
+  found = []
+  for stock in universe:
+    rows = rows_by_code.get(stock['code'], [])
+    if not is_current(rows, as_of):
+      continue
+    candidate, close = screen_stock(rows)
+    if candidate:
+      found.append({**stock, 'close': close, 'candidate': candidate})
+  return sorted(found, key=lambda f: abs(f['candidate'].distance))
