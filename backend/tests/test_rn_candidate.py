@@ -1,4 +1,4 @@
-# rn기법.md 7절: 켜진 선 · 신호 후 미매수 선 중 15% 이내 + 종가에 가장 가까운 하나. 이미 매수가 아래로 마감해도 후보
+# rn기법.md 7절: 켜진 선 · 신호 후 미매수 선 중 10% 이내 + 종가에 가장 가까운 하나. 이미 매수가 아래로 마감해도 후보
 from decimal import Decimal
 
 from rn_candidate import pick_candidate
@@ -13,15 +13,15 @@ def test_picks_armed_line_within_range():
   assert candidate.below is False
 
 def test_range_boundary():
-  # 3만 선 zone 31,200: 종가 36,000은 13.3% 이내, 37,000은 15.7%로 밖
-  assert pick_candidate(frozenset({30_000}), 36_000).lower == 30_000
-  assert pick_candidate(frozenset({30_000}), 37_000) is None
+  # 3만 선 zone 31,200: 종가 34,000은 8.2% 이내, 35,000은 10.9%로 밖
+  assert pick_candidate(frozenset({30_000}), 34_000).lower == 30_000
+  assert pick_candidate(frozenset({30_000}), 35_000) is None
 
 def test_unarmed_line_is_not_candidate():
   assert pick_candidate(frozenset({20_000}), 33_000) is None
 
 def test_closest_line_wins_when_several_in_range():
-  # 15% 범위에서는 두 선이 동시에 들어올 수 없어, 범위를 넓혀 확인한다
+  # 10% 범위에서는 두 선이 동시에 들어올 수 없어, 범위를 넓혀 확인한다
   candidate = pick_candidate(frozenset({30_000, 20_000}), 36_000, max_distance=Decimal('0.5'))
   assert candidate.lower == 30_000
 

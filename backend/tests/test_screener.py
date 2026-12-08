@@ -20,12 +20,13 @@ def make_rows(bars: list[tuple]) -> list[dict]:
 FALLING = [(97000, 90000, 95000), (90000, 82000, 83000)]
 
 def test_candidate_after_touching_upper_then_falling():
-  candidate, close = screen_stock(make_rows(FALLING))
+  candidate, close, touch = screen_stock(make_rows(FALLING))
   assert close == 83000
+  assert touch == START  # 첫날 고가 97,000이 상단 100,000의 -4%(96,000)에 닿았다
   assert (candidate.lower, candidate.upper, candidate.zone_price) == (75000, 100000, 78000)
 
 def test_no_candidate_when_upper_never_touched():
-  candidate, _ = screen_stock(make_rows([(90000, 85000, 86000), (88000, 82000, 83000)]))
+  candidate, _, _ = screen_stock(make_rows([(90000, 85000, 86000), (88000, 82000, 83000)]))
   assert candidate is None
 
 def test_pre_split_history_is_not_used():
@@ -35,13 +36,14 @@ def test_pre_split_history_is_not_used():
 
 def test_screen_all_skips_stale_stock_and_sorts_by_distance():
   near = make_rows(FALLING)
-  far = make_rows([(97000, 90000, 95000), (92000, 88000, 90000)])  # 78,000까지 약 13%
+  far = make_rows([(97000, 90000, 95000), (88000, 84000, 85000)])  # 78,000까지 약 8%
   stale = make_rows(FALLING)[:1]  # 기준일 일봉이 없다
   universe = [{'code': 'F', 'name': 'far'}, {'code': 'N', 'name': 'near'}, {'code': 'S', 'name': 'stale'}]
   rows = {'F': far, 'N': near, 'S': stale}
   found = screen_all(universe, rows, near[-1]['stck_bsop_date'])
   assert [f['code'] for f in found] == ['N', 'F']
   assert found[0]['close'] == 83000
+  assert (found[0]['touch_date'], found[0]['days_since_touch']) == (START, 1)
 
 def test_halted_today_is_skipped():
   rows = make_rows(FALLING)

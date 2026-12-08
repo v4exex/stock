@@ -44,3 +44,8 @@ def scan(candles: Iterable[Candle], armed: Armed = Armed()) -> tuple[list[Signal
     armed, day_signals = _step_day(armed, candle, pairs)
     signals += day_signals
   return signals, armed
+
+def last_touch_date(candles: Iterable[Candle], upper: int):
+  # 상단 선 upper의 조건 성립가(U × 0.96)에 마지막으로 닿은 날. 닿은 날이 없으면 None
+  trigger = arm_price(upper)
+  return max((c.date for c in candles if c.high >= trigger), default=None)

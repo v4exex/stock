@@ -76,3 +76,9 @@ def test_continuing_keeps_high_armed_line_when_next_window_is_low():
   _, armed = scan([Candle(1, 96_000, 90_000)])  # 7.5만 선 대기
   signals, _ = scan([Candle(2, 30_000, 20_000)], armed)
   assert 75_000 in [s.lower for s in signals]
+
+def test_last_touch_date_is_latest_day_reaching_arm_price():
+  from rn_state import last_touch_date
+  candles = [Candle(1, 97000, 90000), Candle(2, 90000, 85000), Candle(3, 96000, 88000), Candle(4, 80000, 70000)]
+  assert last_touch_date(candles, 100000) == 3   # 100,000의 -4% = 96,000 이상
+  assert last_touch_date(candles, 150000) is None

@@ -5,7 +5,7 @@ from datetime import date
 from daily_clean import drop_halted, since_last_split, split_dates
 from rn_candidate import Candidate, pick_candidate
 from rn_missed import track_missed
-from rn_state import Candle, scan
+from rn_state import Candle, last_touch_date, scan
 
 Row = dict
 
@@ -21,17 +21,19 @@ def is_current(rows: list[Row], as_of: date) -> bool:
   # 기준일에 정상 거래된 종목만 본다 (거래정지 · 데이터 누락 종목의 옛 후보를 막는다)
   return bool(rows) and rows[-1]['stck_bsop_date'] == as_of and rows[-1]['acml_vol'] > 0
 
-def screen_stock(rows: list[Row]) -> tuple[Candidate | None, int | None]:
-  # 날짜순 일봉 → (후보 선 하나 또는 None, 마지막 종가)
+def screen_stock(rows: list[Row]) -> tuple[Candidate | None, int | None, date | None]:
+  # 날짜순 일봉 → (후보 선 하나 또는 None, 마지막 종가, 그 후보 선의 상단을 마지막으로 터치한 날)
   usable, split_day = _usable_rows(rows)
   if not usable:
-    return None, None
+    return None, None, None
   candles = to_candles(usable)
   signals, armed = scan(candles)
   signals = [s for s in signals if s.date != split_day]
   missed = track_missed(candles, signals)
   close = usable[-1]['stck_clpr']
-  return pick_candidate(armed, close, missed), close
+  candidate = pick_candidate(armed, close, missed)
+  touch = last_touch_date(candles, candidate.upper) if candidate else None
+  return candidate, close, touch
 
 def screen_all(universe: list[dict], rows_by_code: dict[str, list[Row]], as_of: date) -> list[dict]:
   # 유니버스 종목마다 후보를 구해 종목 정보와 붙이고, 종가와 거리가 가까운 순으로 돌려준다
@@ -40,7 +42,7 @@ def screen_all(universe: list[dict], rows_by_code: dict[str, list[Row]], as_of: 
     rows = rows_by_code.get(stock['code'], [])
     if not is_current(rows, as_of):
       continue
-    candidate, close = screen_stock(rows)
+    candidate, close, touch = screen_stock(rows)
     if candidate:
-      found.append({**stock, 'close': close, 'candidate': candidate})
+      found.append({**stock, 'close': close, 'candidate': candidate, 'touch_date': touch, 'days_since_touch': (as_of - touch).days})
   return sorted(found, key=lambda f: abs(f['candidate'].distance))
