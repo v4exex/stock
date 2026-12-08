@@ -49,3 +49,8 @@ def test_halted_today_is_skipped():
   rows = make_rows(FALLING)
   rows[-1]['acml_vol'] = 0
   assert screen_all([{'code': 'H', 'name': 'halt'}], {'H': rows}, rows[-1]['stck_bsop_date']) == []
+
+def test_screen_all_limit_base_is_close_for_confirmed_screen():
+  rows = make_rows(FALLING)
+  found = screen_all([{'code': 'A', 'name': 'a'}], {'A': rows}, rows[-1]['stck_bsop_date'])
+  assert found[0]['limit_base'] == found[0]['close'] == 83000

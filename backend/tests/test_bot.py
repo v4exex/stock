@@ -54,8 +54,9 @@ def test_now_handler_reports_error_and_releases_lock():
     pass
   assert '오류' in message.sent[-1] and context.bot_data['busy'] is False
 
-def test_build_app_registers_three_handlers_restricted_to_chat():
+def test_build_app_registers_command_button_and_price_handlers_restricted_to_chat():
   app = build_app('123456789:' + 'A' * 35, 111)
   handlers = app.handlers[0]
-  assert len(handlers) == 3
-  assert all(getattr(h.filters, 'chat_ids', None) is not None or 'Chat' in repr(h.filters) for h in handlers)
+  assert len(handlers) == 5  # /start · /now · 하단 버튼 · ✏️ 가격 대화 · ✅ 주문 안내
+  # 명령 · 하단 버튼은 필터로 본인 chat_id만 받고, 콜백 버튼 쪽(✏️ · ✅)은 핸들러 안에서 chat_id를 확인한다 (test_bot_price.py)
+  assert all('Chat' in repr(h.filters) for h in handlers[:3])

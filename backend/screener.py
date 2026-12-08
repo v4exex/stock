@@ -44,5 +44,7 @@ def screen_all(universe: list[dict], rows_by_code: dict[str, list[Row]], as_of: 
       continue
     candidate, close, touch = screen_stock(rows)
     if candidate:
-      found.append({**stock, 'close': close, 'candidate': candidate, 'touch_date': touch, 'days_since_touch': (as_of - touch).days})
+      # limit_base: 가격제한폭(±30%)의 기준이 되는 전일 종가. 확정 일봉 기준 알림에서는 다음 거래일의 전일 종가가 곧 이 종가다
+      found.append({**stock, 'close': close, 'candidate': candidate, 'touch_date': touch,
+                    'days_since_touch': (as_of - touch).days, 'limit_base': close})
   return sorted(found, key=lambda f: abs(f['candidate'].distance))

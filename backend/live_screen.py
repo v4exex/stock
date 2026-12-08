@@ -31,4 +31,9 @@ def fetch_live_bars(
 def screen_now(universe: list[dict], rows_by_code: dict[str, list[Row]], live_bars: dict[str, Row], today: date) -> list[dict]:
   # 확정 일봉 + 오늘 장중 봉으로 후보를 구한다. 오늘 봉이 없는 종목은 screen_all이 걸러낸다
   merged = {code: with_live_bar(rows, live_bars[code]) if code in live_bars else rows for code, rows in rows_by_code.items()}
-  return screen_all(universe, merged, today)
+  return [{**f, 'limit_base': prev_close(rows_by_code[f['code']], today, f['close'])} for f in screen_all(universe, merged, today)]
+
+def prev_close(rows: list[Row], today: date, default: int) -> int:
+  # 오늘 이전 마지막 확정 종가 = 장중 가격제한폭의 기준 (없으면 default)
+  past = [r for r in rows if r['stck_bsop_date'] < today]
+  return past[-1]['stck_clpr'] if past else default

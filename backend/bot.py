@@ -8,6 +8,7 @@ from typing import Callable
 from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
+from bot_price import build_price_handlers, remember_sent
 from config import settings
 from screen_service import Screened, screen_live
 from send_candidates import to_markup
@@ -47,6 +48,8 @@ def make_now_handler(compute: Callable[[], Screened | None] = screen_live):
     try:
       await update.effective_message.reply_text(WAIT_TEXT)
       result = await asyncio.to_thread(compute)  # 동기 함수를 봇이 멈추지 않게 따로 돌린다
+      if result is not None:
+        remember_sent(context.bot_data, result)  # ✏️ 가격 바꾸기가 알림 정보를 찾을 수 있게 기억한다
       await reply_all(update, live_messages(result))
     except Exception:
       await update.effective_message.reply_text('조회 중 오류가 났습니다. 잠시 후 다시 눌러 주세요.')
@@ -58,17 +61,19 @@ def make_now_handler(compute: Callable[[], Screened | None] = screen_live):
 async def register_commands(app: Application) -> None:
   await app.bot.set_my_commands([('now', '지금 후보 보기'), ('start', '버튼 표시')])
 
-def build_app(token: str, chat_id: int, compute: Callable = screen_live) -> Application:
+def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital: int | None = None) -> Application:
   app = Application.builder().token(token).post_init(register_commands).build()
   mine = filters.Chat(chat_id=chat_id)  # 본인 chat_id가 아니면 반응하지 않는다
   now = make_now_handler(compute)
   app.add_handler(CommandHandler('start', start, filters=mine))
   app.add_handler(CommandHandler('now', now, filters=mine))
   app.add_handler(MessageHandler(mine & filters.Regex(f'^{re.escape(NOW_BUTTON)}$'), now))
+  for handler in build_price_handlers(chat_id, capital):
+    app.add_handler(handler)
   return app
 
 if __name__ == '__main__':
   if not (settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_CHAT_ID):
     raise SystemExit('.env에 TELEGRAM_BOT_TOKEN과 TELEGRAM_CHAT_ID가 필요합니다')
   print('봇을 시작합니다. 끄려면 Ctrl+C')
-  build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID).run_polling()
+  build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL).run_polling()
