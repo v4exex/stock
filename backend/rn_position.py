@@ -158,17 +158,17 @@ def simulate_scenario(entry: Entry, rows: list[dict], mode: str, hold_days: int 
     return (first,)
   return (first, simulate_position(rebuy, rows, hold_days, steps, None, False, unit, REBUY_UNITS))
 
-def _proceeds(trades: tuple[Trade, ...]) -> float:
-  return sum(float(e.qty) * e.price for t in trades for e in t.exits)
+def _proceeds(trades: tuple[Trade, ...], sell_cost: float) -> float:
+  return sum(float(e.qty) * e.price * (1 - sell_cost) for t in trades for e in t.exits)
 
-def _invested(trades: tuple[Trade, ...]) -> int:
-  return sum(b.amount for t in trades for b in t.buys)
+def _invested(trades: tuple[Trade, ...], buy_cost: float) -> float:
+  return sum(b.amount * (1 + buy_cost) for t in trades for b in t.buys)
 
-def scenario_pnl(trades: tuple[Trade, ...]) -> float | None:
-  # 한 신호에서 나온 거래의 손익(원, 수수료 · 세금 전). 청산이 끝나지 않았으면 None
+def scenario_pnl(trades: tuple[Trade, ...], buy_cost: float = 0.0, sell_cost: float = 0.0) -> float | None:
+  # 한 신호에서 나온 거래의 손익(원). 비용률을 주면 수수료 · 세금을 뺀다. 청산이 끝나지 않았으면 None
   if not all(t.closed for t in trades):
     return None
-  return _proceeds(trades) - _invested(trades)
+  return _proceeds(trades, sell_cost) - _invested(trades, buy_cost)
 
 def scenario_end(trades: tuple[Trade, ...]) -> date | None:
   # 마지막 청산일. 끝나지 않았으면 None (데이터 끝까지 슬롯을 차지한다)
@@ -180,8 +180,8 @@ def gross_return(trade: Trade) -> float | None:
   # 수수료 · 세금 전 수익률 (투입 금액 기준). 청산이 끝나지 않았으면 None
   return scenario_return((trade,))
 
-def scenario_return(trades: tuple[Trade, ...]) -> float | None:
+def scenario_return(trades: tuple[Trade, ...], buy_cost: float = 0.0, sell_cost: float = 0.0) -> float | None:
   # 한 신호에서 나온 거래를 합친 수익률 (C는 본절 거래 + 재매수 거래). 하나라도 청산이 끝나지 않았으면 None
   if not all(t.closed for t in trades):
     return None
-  return _proceeds(trades) / _invested(trades) - 1
+  return _proceeds(trades, sell_cost) / _invested(trades, buy_cost) - 1

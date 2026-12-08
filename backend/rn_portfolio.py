@@ -1,13 +1,13 @@
 # 포트폴리오 시뮬레이션 (rn기법.md 9절, 백테스트용). 순수 함수
 # 신호 하나(1 · 2차 합쳐 원금의 3/9를 예약)가 끝날 때까지 슬롯 하나를 차지한다. 슬롯이 N개라 현금 부족은 생기지 않고, 어떤 신호를 받느냐만 남는다
-# 근사: 주수는 분수로 계산한다(1차로 1주도 못 사는 종목만 건너뛴다). 수수료 · 세금은 아직 없다
+# 근사: 주수는 분수로 계산한다(1차로 1주도 못 사는 종목만 건너뛴다). 손익 요약은 기본으로 수수료 · 세금(rn_config의 임시 비용률)을 뺀다
 from collections import Counter
 from datetime import date
 from decimal import Decimal
 from random import Random
 from typing import Callable, NamedTuple
 
-from rn_config import HOLD_DAYS_DEFAULT, MAX_POSITIONS, SECOND_BUY_MULTIPLIER, TAKE_PROFIT_STEPS
+from rn_config import BUY_COST_RATE, HOLD_DAYS_DEFAULT, MAX_POSITIONS, SELL_COST_RATE, SECOND_BUY_MULTIPLIER, TAKE_PROFIT_STEPS
 from rn_fill import Entry
 from rn_position import Trade, scenario_end, scenario_pnl, simulate_scenario
 
@@ -100,8 +100,9 @@ def rank_pct(sorted_values: list[float], value: float) -> float:
   # value가 분포에서 아래로 몇 %에 해당하는가 (0~100)
   return 100 * sum(1 for v in sorted_values if v < value) / len(sorted_values)
 
-def summarize(result: PortfolioResult, capital: int) -> Summary:
-  pnls = [scenario_pnl(a.trades) for a in result.accepted]
+def summarize(result: PortfolioResult, capital: int, buy_cost: float = float(BUY_COST_RATE), sell_cost: float = float(SELL_COST_RATE)) -> Summary:
+  # 기본은 수수료 · 세금을 뺀 손익. 비용 전 손익은 buy_cost=0, sell_cost=0으로 본다
+  pnls = [scenario_pnl(a.trades, buy_cost, sell_cost) for a in result.accepted]
   closed = [p for p in pnls if p is not None]
   total = sum(closed)
   return Summary(len(pnls), len(closed), len(pnls) - len(closed), sum(1 for p in closed if p > 0), total, total / capital)

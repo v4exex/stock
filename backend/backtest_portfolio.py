@@ -41,7 +41,7 @@ if __name__ == '__main__':
   capital = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CAPITAL
   with Session(engine) as session:
     candidates = build_candidates(load_rows(session))
-  print(f'신호 {len(candidates)}건, 원금 {capital:,}원 (수수료 · 세금 전)')
+  print(f'신호 {len(candidates)}건, 원금 {capital:,}원 (수수료 · 세금 반영: 왕복 약 0.3%)')
   for mode in 'ABC':
     for priority in PRIORITIES:
       print(summary_line(f'가정 {mode} · 우선순위 {priority}', run_portfolio(candidates, capital, 3, priority, mode), capital))

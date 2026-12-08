@@ -3,7 +3,7 @@ from decimal import Decimal
 from fractions import Fraction
 
 from rn_fill import Entry
-from rn_position import Buy, Exit, expiry_date, gross_return, scenario_return, simulate_position, simulate_scenario, target_price
+from rn_position import Buy, Exit, expiry_date, gross_return, scenario_pnl, scenario_return, simulate_position, simulate_scenario, target_price
 
 START = date(2024, 1, 1)
 UNIT = 10_000   # 1차 금액. 체결가 10,000원이면 1주
@@ -165,3 +165,17 @@ def test_scenario_return_none_when_any_trade_open():
   rows = [row(1, 10_000, 11_600, 9_900, 11_000), row(2, 10_500, 10_600, 9_800, 9_900), row(3, 9_800, 9_900, 9_700, 9_800),
           row(5, 8_500, 8_600, 7_900, 8_300)]
   assert scenario_return(run('C', rows)) is None
+
+# ── 수수료 · 세금 ──
+
+def test_costs_reduce_return():
+  trade = sim([row(1, 10_000, 12_100, 9_900, 12_000)])   # 세 목표 모두 익절: 총 +13.5%
+  gross = scenario_return((trade,))
+  net = scenario_return((trade,), buy_cost=0.0005, sell_cost=0.0025)
+  assert round(net, 6) == round(1.135 * (1 - 0.0025) / 1.0005 - 1, 6)
+  assert net < gross
+
+def test_pnl_with_costs_in_won():
+  trade = sim([row(1, 10_000, 12_100, 9_900, 12_000)])
+  assert round(scenario_pnl((trade,))) == 1_350
+  assert round(scenario_pnl((trade,), 0.0005, 0.0025), 2) == round(11_350 * 0.9975 - 10_000 * 1.0005, 2)

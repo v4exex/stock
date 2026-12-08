@@ -26,4 +26,8 @@ HOLD_DAYS_DEFAULT = 90
 TAKE_PROFIT_STEPS = (Decimal('0.07'), Decimal('0.135'), Decimal('0.20'))  # 백테스트 익절: 평단 대비 이 수익률마다 1/3씩 (9절)
 BREAKEVEN_TRIGGER = Decimal('0.15')  # 백테스트 B · C 가정: 평단 대비 이만큼 고가에 오른 뒤 종가가 평단 이하면 정리 (9절)
 
+# 백테스트 비용. 보수적으로 잡은 임시값(왕복 약 0.3%)이며 실제 수수료율 · 거래세율로 나중에 고친다
+BUY_COST_RATE = Decimal('0.0005')    # 매수 수수료 0.05%
+SELL_COST_RATE = Decimal('0.0025')   # 매도 수수료 0.05% + 증권거래세 0.2%
+
 PRICE_LIMIT_PCT = Decimal('0.30')  # 가격제한폭: 전일 종가 ±30%. 이 밖의 주문 가격은 받지 않는다 (12절 가격 직접 입력)

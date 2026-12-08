@@ -66,9 +66,9 @@ def test_skips_stock_when_first_buy_is_less_than_one_share():
 def test_summary_counts_closed_open_and_pnl():
   held = cand('H', 0, extra=[bar(1, 10_000, 10_100, 9_900, 10_000)])
   result = run_portfolio([cand('A', 0, value=2), held], CAPITAL, max_positions=3, priority='value')
-  s = summarize(result, CAPITAL)
+  s = summarize(result, CAPITAL)   # 기본은 비용을 뺀 손익
   assert (s.count, s.closed, s.open, s.wins) == (2, 1, 1, 1)
-  assert round(s.pnl) == round(1_000_000 * 0.135) and round(s.return_on_capital, 5) == round(135_000 / CAPITAL, 5)
+  assert round(s.pnl) == round(1_000_000 * 0.135 - 1_000_000 * 0.0005 - 1_135_000 * 0.0025)
 
 # ── 무작위 기준선 ──
 
@@ -99,3 +99,13 @@ def test_percentile_and_rank():
   values = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
   assert percentile(values, 50) == 0.5 and percentile(values, 100) == 0.9
   assert rank_pct(values, 0.5) == 50.0 and rank_pct(values, 2.0) == 100.0
+
+# ── 수수료 · 세금 ──
+
+def test_summary_default_subtracts_costs():
+  result = run_portfolio([cand('A', 0)], CAPITAL, max_positions=3)
+  gross = summarize(result, CAPITAL, buy_cost=0, sell_cost=0).pnl
+  net = summarize(result, CAPITAL).pnl
+  # 투입 100만 원 → 매도 대금 약 113.5만 원. 매수 0.05% + 매도 0.25% 만큼 줄어든다
+  assert round(gross) == 135_000
+  assert round(gross - net) == round(1_000_000 * 0.0005 + 1_135_000 * 0.0025)
