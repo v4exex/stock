@@ -1,3 +1,4 @@
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -6,5 +7,13 @@ class Settings(BaseSettings):
   DB_URL: str
   KIS_APP_KEY: str      # 한국투자증권 앱키 (실전, 조회용). .env에만 두고 로그에 찍지 않는다
   KIS_APP_SECRET: str   # 한국투자증권 앱시크릿
+  TELEGRAM_BOT_TOKEN: str | None = None  # BotFather가 준 토큰. .env에만 두고 로그에 찍지 않는다
+  TELEGRAM_CHAT_ID: int | None = None    # 알림을 받을 본인 chat_id (봇은 이 id에만 반응한다)
+
+  @field_validator('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', mode='before')
+  @classmethod
+  def blank_is_none(cls, value):
+    # .env에 `TELEGRAM_CHAT_ID=`처럼 비워 둔 줄은 설정 안 함으로 본다
+    return value.strip() or None if isinstance(value, str) else value
 
 settings = Settings()
