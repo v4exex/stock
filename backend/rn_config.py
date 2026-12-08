@@ -16,3 +16,9 @@ SPLIT_MIN_CHANGE = Decimal('0.20')  # 전날 종가와 그날 기준가(종가 �
 VOLUME_THRESHOLD = 150_000_000_000  # 일 거래대금 1,500억 원 (5절). acml_tr_pbmn은 원 단위
 VOLUME_LOOKBACK_DAYS = 365  # 이 기간(달력일) 안에 확인한다
 VOLUME_MIN_COUNT = 1  # 1,500억 이상인 날이 이만큼 이상이어야 한다
+
+MAX_POSITIONS = 3  # 보유 중인 종목과 미체결 주문이 걸린 종목을 합쳐 센다 (9절)
+SECOND_BUY_MULTIPLIER = 2  # 2차 금액은 1차의 2배
+FIRST_BUY_PCT = Decimal(1) / (MAX_POSITIONS * (1 + SECOND_BUY_MULTIPLIER))  # 원금의 1/9
+HOLD_DAYS_CHOICES = (60, 90)  # 1차 주문 때 종목별로 고른다 (달력일)
+HOLD_DAYS_DEFAULT = 90
