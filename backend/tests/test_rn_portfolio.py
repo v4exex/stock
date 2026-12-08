@@ -1,7 +1,7 @@
 from datetime import date, timedelta
 
 from rn_fill import Entry
-from rn_portfolio import Candidate, run_portfolio, summarize, unit_for
+from rn_portfolio import Candidate, percentile, random_baseline, rank_pct, run_portfolio, summarize, unit_for
 
 START = date(2024, 1, 1)
 CAPITAL = 9_000_000   # 1차 금액 100만 원 (3종목)
@@ -69,3 +69,33 @@ def test_summary_counts_closed_open_and_pnl():
   s = summarize(result, CAPITAL)
   assert (s.count, s.closed, s.open, s.wins) == (2, 1, 1, 1)
   assert round(s.pnl) == round(1_000_000 * 0.135) and round(s.return_on_capital, 5) == round(135_000 / CAPITAL, 5)
+
+# ── 무작위 기준선 ──
+
+def many_same_day(n: int) -> list[Candidate]:
+  # 같은 날 n개, 종목마다 체결 뒤 결과가 다르다 (코드 끝 숫자만큼 오른다)
+  out = []
+  for i in range(n):
+    rows = [bar(0, 10_000, 10_000, 9_900, 10_000), bar(1, 10_000, 10_000 + 400 * (i + 1), 9_900, 10_100)]
+    out.append(Candidate(f'S{i}', Entry(day(0), 8_000, 15_000, 10_000, 10_000), rows[0], rows))
+  return out
+
+def test_random_priority_is_reproducible_with_same_seed():
+  cands = many_same_day(8)
+  a = run_portfolio(cands, CAPITAL, 3, 'random', seed=5)
+  b = run_portfolio(cands, CAPITAL, 3, 'random', seed=5)
+  assert [x.code for x in a.accepted] == [x.code for x in b.accepted]
+
+def test_random_priority_changes_choice_across_seeds():
+  cands = many_same_day(8)
+  picks = {tuple(x.code for x in run_portfolio(cands, CAPITAL, 3, 'random', seed=s).accepted) for s in range(10)}
+  assert len(picks) > 1
+
+def test_random_baseline_returns_sorted_values_per_seed():
+  values = random_baseline(many_same_day(8), CAPITAL, 3, 'B', range(20))
+  assert len(values) == 20 and values == sorted(values)
+
+def test_percentile_and_rank():
+  values = [0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+  assert percentile(values, 50) == 0.5 and percentile(values, 100) == 0.9
+  assert rank_pct(values, 0.5) == 50.0 and rank_pct(values, 2.0) == 100.0

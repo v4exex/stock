@@ -4,6 +4,7 @@
 from collections import Counter
 from datetime import date
 from decimal import Decimal
+from random import Random
 from typing import Callable, NamedTuple
 
 from rn_config import HOLD_DAYS_DEFAULT, MAX_POSITIONS, SECOND_BUY_MULTIPLIER, TAKE_PROFIT_STEPS
@@ -54,11 +55,19 @@ def _reject_reason(cand: Candidate, active: list[Accepted], max_positions: int, 
     return '1주 미만'
   return None
 
+def _sort_key(priority: str, seed: int) -> Callable[[Candidate], tuple]:
+  # 날짜순, 같은 날은 우선순위순. 'random'은 시드로 같은 날 순서를 섞는다 (같은 시드면 같은 결과)
+  if priority == 'random':
+    rng = Random(seed)
+    return lambda c: (c.entry.date, rng.random())
+  return lambda c: (c.entry.date, PRIORITIES[priority](c))
+
 def run_portfolio(candidates: list[Candidate], capital: int, max_positions: int = MAX_POSITIONS, priority: str = 'value',
-                  mode: str = 'B', hold_days: int = HOLD_DAYS_DEFAULT, steps: tuple[Decimal, ...] = TAKE_PROFIT_STEPS) -> PortfolioResult:
+                  mode: str = 'B', hold_days: int = HOLD_DAYS_DEFAULT, steps: tuple[Decimal, ...] = TAKE_PROFIT_STEPS,
+                  seed: int = 0) -> PortfolioResult:
   # 날짜순(같은 날은 우선순위순)으로 신호를 보며 슬롯이 비어 있으면 받는다
   unit = unit_for(capital, max_positions)
-  ordered = sorted(candidates, key=lambda c: (c.entry.date, PRIORITIES[priority](c)))
+  ordered = sorted(candidates, key=_sort_key(priority, seed))
   accepted: list[Accepted] = []
   rejected: Counter = Counter()
   for cand in ordered:
@@ -77,6 +86,19 @@ class Summary(NamedTuple):
   wins: int
   pnl: float            # 청산된 거래의 손익 합 (원)
   return_on_capital: float
+
+def random_baseline(candidates: list[Candidate], capital: int, max_positions: int, mode: str, seeds: range, **kw) -> list[float]:
+  # 같은 날 신호를 무작위로 골랐을 때의 원금 대비 수익률을 시드마다 구한다. 우선순위 기준의 효과를 가리는 기준선
+  return sorted(summarize(run_portfolio(candidates, capital, max_positions, 'random', mode, seed=s, **kw), capital).return_on_capital
+                for s in seeds)
+
+def percentile(sorted_values: list[float], pct: float) -> float:
+  # 정렬된 값에서 가까운 순위의 값 (보간 없음)
+  return sorted_values[min(len(sorted_values) - 1, int(pct / 100 * len(sorted_values)))]
+
+def rank_pct(sorted_values: list[float], value: float) -> float:
+  # value가 분포에서 아래로 몇 %에 해당하는가 (0~100)
+  return 100 * sum(1 for v in sorted_values if v < value) / len(sorted_values)
 
 def summarize(result: PortfolioResult, capital: int) -> Summary:
   pnls = [scenario_pnl(a.trades) for a in result.accepted]

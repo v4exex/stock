@@ -8,7 +8,7 @@ from check_splits import load_rows
 from count_signals import signals_of
 from database import engine
 from rn_fill import entries_from_signals
-from rn_portfolio import PRIORITIES, Candidate, run_portfolio, summarize
+from rn_portfolio import PRIORITIES, Candidate, percentile, random_baseline, rank_pct, run_portfolio, summarize
 from screener import _usable_rows
 
 DEFAULT_CAPITAL = 9_000_000
@@ -28,6 +28,15 @@ def summary_line(label: str, result, capital: int) -> str:
   return (f'{label}: 거래 {s.count}건(청산 {s.closed} · 미청산 {s.open}) 승률 {win_rate:.1%} '
           f'손익 {s.pnl:+,.0f}원 (원금 대비 {s.return_on_capital:+.1%}) 제외 {dict(result.rejected)}')
 
+def baseline_lines(candidates: list[Candidate], capital: int, mode: str, seeds: range = range(200)) -> list[str]:
+  # 무작위 선택 분포(원금 대비 수익률)와 거래대금순 · 하락률순이 그 분포의 어디에 있는지
+  dist = random_baseline(candidates, capital, 3, mode, seeds)
+  lines = [f'가정 {mode} 무작위 {len(seeds)}회: 5% {percentile(dist, 5):+.1%} · 중앙값 {percentile(dist, 50):+.1%} · 95% {percentile(dist, 95):+.1%}']
+  for priority in ('value', 'drop'):
+    ret = summarize(run_portfolio(candidates, capital, 3, priority, mode), capital).return_on_capital
+    lines.append(f'   {priority}: {ret:+.1%} → 무작위보다 나은 비율 {rank_pct(dist, ret):.0f}%')
+  return lines
+
 if __name__ == '__main__':
   capital = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CAPITAL
   with Session(engine) as session:
@@ -36,3 +45,5 @@ if __name__ == '__main__':
   for mode in 'ABC':
     for priority in PRIORITIES:
       print(summary_line(f'가정 {mode} · 우선순위 {priority}', run_portfolio(candidates, capital, 3, priority, mode), capital))
+  for mode in 'ABC':
+    print('\n'.join(baseline_lines(candidates, capital, mode)))
