@@ -10,12 +10,12 @@ from rn_state import Signal
 from screener import _usable_rows, to_candles
 from rn_state import scan
 
-def signals_of(rows: list[dict]) -> list[Signal]:
+def signals_of(rows: list[dict], max_days: int | None = None) -> list[Signal]:
   # 마지막 분할일 이후 일봉으로 신호를 구하고, 분할일 하루의 신호는 뺀다 (screen_stock과 같은 처리)
   usable, split_day = _usable_rows(rows)
   if not usable:
     return []
-  signals, _ = scan(to_candles(usable))
+  signals, _ = scan(to_candles(usable), max_days=max_days)
   return [s for s in signals if s.date != split_day]
 
 def by_year(signals_by_code: dict[str, list[Signal]]) -> Counter:

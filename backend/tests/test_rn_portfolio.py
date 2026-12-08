@@ -109,3 +109,18 @@ def test_summary_default_subtracts_costs():
   # 투입 100만 원 → 매도 대금 약 113.5만 원. 매수 0.05% + 매도 0.25% 만큼 줄어든다
   assert round(gross) == 135_000
   assert round(gross - net) == round(1_000_000 * 0.0005 + 1_135_000 * 0.0025)
+
+# ── 경과일 우선순위 ──
+
+def test_elapsed_priority_takes_shortest_elapsed_first():
+  def with_since(code: str, since_offset: int) -> Candidate:
+    c = cand(code, 10)
+    return c._replace(entry=c.entry._replace(armed_since=day(since_offset)))
+  cands = [with_since('A', 0), with_since('B', 8), with_since('C', 5)]   # 경과일 10 · 2 · 5일
+  result = run_portfolio(cands, CAPITAL, max_positions=2, priority='elapsed')
+  assert [a.code for a in result.accepted] == ['B', 'C']
+
+def test_elapsed_priority_puts_unknown_last():
+  cands = [cand('A', 10), cand('B', 10)._replace(entry=cand('B', 10).entry._replace(armed_since=day(9)))]
+  result = run_portfolio(cands, CAPITAL, max_positions=1, priority='elapsed')
+  assert [a.code for a in result.accepted] == ['B']

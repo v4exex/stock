@@ -8,6 +8,7 @@ ARM_PCT = Decimal('0.96')
 ZONE_PCT = Decimal('1.04')
 SECOND_BUY_PCT = Decimal('0.80')
 
+ARM_MAX_DAYS = None  # 대기 유효기간(달력일): 마지막 상단 터치 뒤 이 일수를 넘기면 대기가 풀린다. None이면 제한 없음 (6절, 백테스트로 정하는 중)
 CANDIDATE_RANGE = Decimal('0.10')  # 종가에서 zone_price까지 이 비율 이내면 후보 (7절)
 REBOUND_PCT = Decimal('0.15')  # 신호 후 최저 저가 대비 고가가 이만큼 오르면 그 선 알림 종료 (7절)
 

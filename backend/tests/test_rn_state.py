@@ -82,3 +82,48 @@ def test_last_touch_date_is_latest_day_reaching_arm_price():
   candles = [Candle(1, 97000, 90000), Candle(2, 90000, 85000), Candle(3, 96000, 88000), Candle(4, 80000, 70000)]
   assert last_touch_date(candles, 100000) == 3   # 100,000의 -4% = 96,000 이상
   assert last_touch_date(candles, 150000) is None
+
+# ── 대기 유효기간 (ARM_MAX_DAYS) ──
+
+from datetime import date, timedelta
+
+D0 = date(2024, 1, 1)
+
+def dc(offset: int, high: int, low: int) -> Candle:
+  return Candle(D0 + timedelta(days=offset), high, low)
+
+TOUCH = dc(0, 48_000, 40_000)       # 5만 선(U)의 조건 성립가 48,000 터치 → 3만 선(L) 대기
+def only30(signals):
+  return [s for s in signals if s.lower == 30_000]
+
+def test_signal_records_last_upper_touch_date():
+  signals, _ = scan([TOUCH, dc(2, 40_000, 31_000)])
+  assert only30(signals)[0].armed_since == D0
+
+def test_no_limit_by_default_even_after_a_long_time():
+  signals, _ = scan([TOUCH, dc(500, 40_000, 31_000)])
+  assert len(only30(signals)) == 1
+
+def test_expired_line_gives_no_signal():
+  signals, armed = scan([TOUCH, dc(101, 40_000, 31_000)], max_days=100)
+  assert only30(signals) == [] and 30_000 not in armed
+
+def test_signal_on_exact_limit_day_is_allowed():
+  signals, _ = scan([TOUCH, dc(100, 40_000, 31_000)], max_days=100)
+  assert len(only30(signals)) == 1
+
+def test_retouching_upper_resets_the_clock():
+  candles = [TOUCH, dc(80, 48_500, 40_000), dc(160, 40_000, 31_000)]   # 80일째 다시 터치 → 160일째는 80일 경과
+  signals, _ = scan(candles, max_days=100)
+  assert [s.armed_since for s in only30(signals)] == [D0 + timedelta(days=80)]
+
+def test_expired_then_retouched_same_day_rearms_without_fill():
+  candles = [TOUCH, dc(101, 48_500, 31_000)]   # 만료일에 상단 재터치와 하단 터치가 같이 → 체결 기록 없음, 대기 유지
+  signals, armed = scan(candles, max_days=100)
+  assert only30(signals) == [] and 30_000 in armed
+
+def test_expiry_applies_while_continuing_from_previous_state():
+  _, armed = scan([TOUCH])
+  signals, _ = scan([dc(300, 40_000, 31_000)], armed, max_days=100)
+  # 이어받은 선의 터치일은 새 구간의 첫 일봉 날짜(300일째)로 본다 → 만료되지 않고 체결된다
+  assert [x.armed_since for x in only30(signals)] == [D0 + timedelta(days=300)]

@@ -10,6 +10,7 @@ class Entry(NamedTuple):
   upper: int        # 위쪽 선 U
   zone_price: int   # 걸어 둔 지정가
   price: int        # 실제 체결가
+  armed_since: object = None   # 그 선의 상단을 마지막으로 터치한 날 (경과일 분석용)
 
 def first_buy_fill(open_price: int, low: int, zone_price: int) -> int | None:
   # 저가가 zone_price 이하이면 체결. 시가가 이미 zone_price 이하(갭하락)이면 시가, 아니면 zone_price에 체결한다
@@ -23,7 +24,7 @@ def entry_from_signal(signal: Signal, row: dict) -> Entry | None:
   price = first_buy_fill(row['stck_oprc'], row['stck_lwpr'], signal.zone_price)
   if price is None:
     return None
-  return Entry(signal.date, signal.lower, signal.upper, signal.zone_price, price)
+  return Entry(signal.date, signal.lower, signal.upper, signal.zone_price, price, signal.armed_since)
 
 def entries_from_signals(signals: list[Signal], rows: list[dict]) -> list[Entry]:
   # rows는 신호를 구한 때와 같은 일봉 목록이어야 한다 (날짜로 찾는다)

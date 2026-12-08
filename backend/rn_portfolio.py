@@ -37,11 +37,17 @@ def _change_ratio(row: dict) -> float:
   base = row['stck_clpr'] - (row['prdy_vrss'] or 0)
   return (row['prdy_vrss'] or 0) / base if base else 0.0
 
+def _elapsed_days(c: Candidate) -> int:
+  # 상단 마지막 터치 → 체결일 경과일 (모르면 가장 뒤로 보낸다)
+  since = c.entry.armed_since
+  return (c.entry.date - since).days if since is not None else 10 ** 9
+
 # 같은 날 신호가 한도보다 많을 때 정렬 키 (작은 쪽이 먼저). 과거 시가총액이 없어 시총순은 하지 않는다
 PRIORITIES: dict[str, Callable[[Candidate], object]] = {
   'value': lambda c: -c.day_row['acml_tr_pbmn'],   # 거래대금이 큰 순
   'drop': lambda c: _change_ratio(c.day_row),      # 많이 떨어진 순
   'code': lambda c: c.code,                        # 기준선: 종목코드순 (임의 순서와 같다)
+  'elapsed': _elapsed_days,                        # 상단 마지막 터치 후 경과일이 짧은 순
 }
 
 def _active(accepted: list[Accepted], day: date) -> list[Accepted]:

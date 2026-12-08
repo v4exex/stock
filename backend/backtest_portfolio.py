@@ -19,13 +19,13 @@ from screener import _usable_rows
 
 DEFAULT_CAPITAL = 9_000_000
 
-def build_candidates(data: dict[str, list[dict]]) -> list[Candidate]:
+def build_candidates(data: dict[str, list[dict]], max_days: int | None = None) -> list[Candidate]:
   # 종목마다 쓸 수 있는 일봉으로 신호 → 체결 기록을 만들고, 체결일 일봉과 함께 묶는다
   candidates = []
   for code, rows in data.items():
     usable, _ = _usable_rows(rows)
     by_date = {r['stck_bsop_date']: r for r in usable}
-    candidates += [Candidate(code, e, by_date[e.date], usable) for e in entries_from_signals(signals_of(rows), usable)]
+    candidates += [Candidate(code, e, by_date[e.date], usable) for e in entries_from_signals(signals_of(rows, max_days), usable)]
   return candidates
 
 def summary_line(label: str, result, capital: int) -> str:
