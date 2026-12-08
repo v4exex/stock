@@ -32,16 +32,16 @@ def test_screen_now_uses_live_bar_as_latest_price():
   rows = make_rows(FALLING)
   confirmed, live = rows[:1], rows[1]  # 첫날까지 확정, 둘째 날은 장중 봉 (83,000)
   today = live['stck_bsop_date']
-  found = screen_now([{'code': 'A', 'name': 'a'}], {'A': confirmed}, {'A': live}, today)
+  found = screen_now([{'code': 'A', 'name': 'a', 'market_cap': 5000}], {'A': confirmed}, {'A': live}, today)
   assert [f['code'] for f in found] == ['A']
   assert (found[0]['close'], found[0]['candidate'].lower) == (83000, 75000)
 
 def test_screen_now_skips_stock_without_live_bar():
   rows = make_rows(FALLING)
-  found = screen_now([{'code': 'A', 'name': 'a'}], {'A': rows[:1]}, {}, rows[1]['stck_bsop_date'])
+  found = screen_now([{'code': 'A', 'name': 'a', 'market_cap': 5000}], {'A': rows[:1]}, {}, rows[1]['stck_bsop_date'])
   assert found == []
 
 def test_screen_now_limit_base_is_previous_confirmed_close():
   rows = make_rows(FALLING)  # 첫날 종가 95,000, 둘째 날(장중) 83,000
-  found = screen_now([{'code': 'A', 'name': 'a'}], {'A': rows[:1]}, {'A': rows[1]}, rows[1]['stck_bsop_date'])
+  found = screen_now([{'code': 'A', 'name': 'a', 'market_cap': 5000}], {'A': rows[:1]}, {'A': rows[1]}, rows[1]['stck_bsop_date'])
   assert (found[0]['close'], found[0]['limit_base']) == (83000, 95000)

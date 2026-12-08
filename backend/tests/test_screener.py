@@ -34,23 +34,31 @@ def test_pre_split_history_is_not_used():
   rows = make_rows(FALLING + [(8600, 8200, 8300, 100)])
   assert screen_stock(rows)[0] is None
 
-def test_screen_all_skips_stale_stock_and_sorts_by_distance():
+def test_screen_all_skips_stale_stock():
   near = make_rows(FALLING)
-  far = make_rows([(97000, 90000, 95000), (88000, 84000, 85000)])  # 78,000까지 약 8%
   stale = make_rows(FALLING)[:1]  # 기준일 일봉이 없다
-  universe = [{'code': 'F', 'name': 'far'}, {'code': 'N', 'name': 'near'}, {'code': 'S', 'name': 'stale'}]
-  rows = {'F': far, 'N': near, 'S': stale}
-  found = screen_all(universe, rows, near[-1]['stck_bsop_date'])
-  assert [f['code'] for f in found] == ['N', 'F']
+  universe = [{'code': 'N', 'name': 'near', 'market_cap': 5000}, {'code': 'S', 'name': 'stale', 'market_cap': 5000}]
+  found = screen_all(universe, {'N': near, 'S': stale}, near[-1]['stck_bsop_date'])
+  assert [f['code'] for f in found] == ['N']
   assert found[0]['close'] == 83000
   assert (found[0]['touch_date'], found[0]['days_since_touch']) == (START, 1)
+
+def test_screen_all_sorts_by_days_since_touch_then_market_cap():
+  # 터치 1일 전 둘(시총 3,000 · 9,000)과 터치 2일 전 하나(시총 최대). 거리는 정렬에 쓰지 않는다
+  fresh = make_rows([(90000, 86000, 88000), (97000, 90000, 95000), (90000, 83000, 85000)])  # 둘째 날 터치
+  old = make_rows([(97000, 90000, 95000), (90000, 86000, 88000), (89000, 83000, 84000)])    # 첫날 터치
+  universe = [{'code': 'OLD', 'name': 'old', 'market_cap': 90000}, {'code': 'SMALL', 'name': 's', 'market_cap': 3000},
+              {'code': 'BIG', 'name': 'b', 'market_cap': 9000}]
+  rows = {'OLD': old, 'SMALL': fresh, 'BIG': fresh}
+  found = screen_all(universe, rows, old[-1]['stck_bsop_date'])
+  assert [f['code'] for f in found] == ['BIG', 'SMALL', 'OLD']
 
 def test_halted_today_is_skipped():
   rows = make_rows(FALLING)
   rows[-1]['acml_vol'] = 0
-  assert screen_all([{'code': 'H', 'name': 'halt'}], {'H': rows}, rows[-1]['stck_bsop_date']) == []
+  assert screen_all([{'code': 'H', 'name': 'halt', 'market_cap': 5000}], {'H': rows}, rows[-1]['stck_bsop_date']) == []
 
 def test_screen_all_limit_base_is_close_for_confirmed_screen():
   rows = make_rows(FALLING)
-  found = screen_all([{'code': 'A', 'name': 'a'}], {'A': rows}, rows[-1]['stck_bsop_date'])
+  found = screen_all([{'code': 'A', 'name': 'a', 'market_cap': 5000}], {'A': rows}, rows[-1]['stck_bsop_date'])
   assert found[0]['limit_base'] == found[0]['close'] == 83000
