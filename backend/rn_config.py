@@ -22,3 +22,5 @@ SECOND_BUY_MULTIPLIER = 2  # 2차 금액은 1차의 2배
 FIRST_BUY_PCT = Decimal(1) / (MAX_POSITIONS * (1 + SECOND_BUY_MULTIPLIER))  # 원금의 1/9
 HOLD_DAYS_CHOICES = (60, 90)  # 1차 주문 때 종목별로 고른다 (달력일)
 HOLD_DAYS_DEFAULT = 90
+
+PRICE_LIMIT_PCT = Decimal('0.30')  # 가격제한폭: 전일 종가 ±30%. 이 밖의 주문 가격은 받지 않는다 (12절 가격 직접 입력)

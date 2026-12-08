@@ -4,7 +4,7 @@ from datetime import date
 from typing import NamedTuple
 
 DISCLAIMER = '이 기법의 조건에 맞는 종목이며, 상승을 보장하지 않습니다'
-ACTIONS = ('order', 'price')  # 건너뛰기는 없다: 안 누르면 아무 일도 없고, 신호가 난 선은 반등 전까지 매일 다시 알리므로 눌러도 효과가 없다
+ACTIONS = ('order', 'price', 'confirm', 'reset')  # confirm · reset은 가격 바꾸기 확인 단계의 버튼. 건너뛰기는 없다: 안 누르면 아무 일도 없고, 신호가 난 선은 반등 전까지 매일 다시 알리므로 눌러도 효과가 없다
 
 class Button(NamedTuple):
   text: str
@@ -62,3 +62,24 @@ def build_messages(found: list[dict], as_of: date, live: bool = False, can_order
   return [header] + [
     Message(candidate_text(f, live), candidate_buttons(f['code'], as_of, can_order)) for f in found
   ]
+
+def price_change_text(zone_price: int, price: int, floored_from, plan) -> str:
+  # 가격을 바꾼 뒤 확인받는 메시지 (12절). 2차 가격은 원래 기준가 zone_price 기준이라 바뀌지 않는다 (9절)
+  gap = (price - zone_price) / zone_price
+  lines = [
+    f'입력 가격 {floored_from:,}원 → 호가 단위로 내림 {price:,}원' if floored_from is not None else f'주문 가격 {price:,}원',
+    f'원래 예약가 {zone_price:,}원 대비 {gap:+.1%}',
+  ]
+  if plan.skip_reason:
+    lines.append(f'⚠️ {plan.skip_reason}')
+  else:
+    lines.append(f'수량 {plan.quantity:,}주 · 금액 {plan.amount:,}원')
+    if plan.reduced:
+      lines.append('(주문 가능 현금이 모자라 목표 금액보다 줄였습니다)')
+  lines.append('2차 매수가는 원래 기준가 기준이라 바뀌지 않습니다.')
+  return '\n'.join(lines)
+
+def confirm_buttons(code: str, as_of: date, can_confirm: bool = True) -> list[list[Button]]:
+  # 수량이 1주 미만이면 주문 확인 버튼 없이 원래 가격으로 돌아가기만 둔다
+  confirm = [Button('✅ 이 가격으로 주문', callback_data('confirm', code, as_of))] if can_confirm else []
+  return [confirm + [Button('↩️ 원래 가격', callback_data('reset', code, as_of))]]

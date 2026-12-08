@@ -56,3 +56,26 @@ def test_build_messages_header_then_one_per_candidate():
 def test_build_messages_empty_and_live_header():
   assert '후보가 없습니다' in build_messages([], DAY)[0].text
   assert '확정 아님' in build_messages([], DAY, live=True)[0].text
+
+def test_price_change_text_shows_floor_gap_quantity_and_second_price_note():
+  from rn_order_plan import plan_order
+  from telegram_messages import price_change_text
+  plan = plan_order(31_200, 1_000_000)
+  text = price_change_text(31_200, 31_200, Decimal(31234), plan)
+  for part in ('입력 가격 31,234원 → 호가 단위로 내림 31,200원', '원래 예약가 31,200원 대비 +0.0%', '수량 32주 · 금액 998,400원',
+               '2차 매수가는 원래 기준가 기준이라 바뀌지 않습니다.'):
+    assert part in text
+
+def test_price_change_text_for_skip_and_reduced_cases():
+  from rn_order_plan import plan_order
+  from telegram_messages import price_change_text
+  skipped = price_change_text(31_200, 2_000_000, None, plan_order(2_000_000, 1_000_000))
+  assert '주문 가격 2,000,000원' in skipped and '⚠️' in skipped and '수량' not in skipped
+  reduced = price_change_text(31_200, 31_200, None, plan_order(31_200, 1_000_000, cash=500_000))
+  assert '목표 금액보다 줄였습니다' in reduced
+
+def test_confirm_buttons_and_callbacks():
+  from telegram_messages import confirm_buttons
+  assert [b.text for r in confirm_buttons('005930', DAY) for b in r] == ['✅ 이 가격으로 주문', '↩️ 원래 가격']
+  assert [b.text for r in confirm_buttons('005930', DAY, can_confirm=False) for b in r] == ['↩️ 원래 가격']
+  assert parse_callback(confirm_buttons('005930', DAY)[0][0].data)[0] == 'confirm'
