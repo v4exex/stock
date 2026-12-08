@@ -164,6 +164,10 @@ def _proceeds(trades: tuple[Trade, ...], sell_cost: float) -> float:
 def _invested(trades: tuple[Trade, ...], buy_cost: float) -> float:
   return sum(b.amount * (1 + buy_cost) for t in trades for b in t.buys)
 
+def scenario_invested(trades: tuple[Trade, ...], buy_cost: float = 0.0) -> float:
+  # 한 신호에서 나온 거래의 총 투입 금액(원). 비용률을 주면 매수 수수료를 더한다
+  return _invested(trades, buy_cost)
+
 def scenario_pnl(trades: tuple[Trade, ...], buy_cost: float = 0.0, sell_cost: float = 0.0) -> float | None:
   # 한 신호에서 나온 거래의 손익(원). 비용률을 주면 수수료 · 세금을 뺀다. 청산이 끝나지 않았으면 None
   if not all(t.closed for t in trades):

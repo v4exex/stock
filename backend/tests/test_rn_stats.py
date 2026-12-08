@@ -63,3 +63,35 @@ def test_small_sample_flag_and_note():
 def test_costs_lower_returns():
   accepted = (acc(trade(TRIPLE)),)
   assert trade_stats(accepted).mean_return < trade_stats(accepted, 0, 0).mean_return
+
+# ── 투입 가중 · 2차 분리 · 슬롯 활용률 ──
+
+from rn_stats import second_split_lines, slot_utilization, split_by_second
+
+def test_weighted_return_differs_from_plain_mean_when_amounts_differ():
+  small = acc(trade([(90, 11_000, '만기')]))   # 투입 10,000원 +10% → +1,000원
+  entry = Entry(day(0), 8_000, 15_000, 10_000, 10_000)
+  big_trade = Trade(entry, (Buy(day(0), 10_000, 10_000), Buy(day(5), 10_000, 20_000)), (Exit(day(90), 9_000, Fraction(3), '만기'),), True)
+  big = acc(big_trade)                          # 투입 30,000원, 3주를 9,000원에 → 27,000원 (-10%) → -3,000원
+  s = trade_stats((small, big), 0, 0)
+  assert round(s.mean_return, 6) == 0.0          # 비율의 단순 평균은 0
+  assert round(s.weighted_return, 6) == round(-2_000 / 40_000, 6) and round(s.total_pnl) == -2_000
+
+def test_split_by_second_buy():
+  first_only = acc(trade(TRIPLE))
+  with_second = acc(trade([(90, 9_000, '만기')], buys=[Buy(day(0), 10_000, 10_000), Buy(day(5), 8_000, 20_000)]))
+  a, b = split_by_second((first_only, with_second, first_only))
+  assert len(a) == 2 and len(b) == 1
+
+def test_second_split_lines_label_each_group():
+  first_only = acc(trade(TRIPLE))
+  with_second = acc(trade([(90, 9_000, '만기')], buys=[Buy(day(0), 10_000, 10_000), Buy(day(5), 8_000, 20_000)]))
+  text = '\n'.join(second_split_lines((first_only, with_second), 0, 0))
+  assert '1차만' in text and '2차까지' in text
+
+def test_slot_utilization_counts_open_positions_until_last_day():
+  a = Accepted('A', (trade(TRIPLE),), day(10))
+  still_open = Accepted('B', (trade([], closed=False),), None)
+  # 구간 0~20일, 슬롯 1개: A는 10일, 미청산 B는 20일 → 합 30일 / 20일
+  assert slot_utilization((a,), day(0), day(20), 1) == 0.5
+  assert slot_utilization((a, still_open), day(0), day(20), 3) == 0.5
