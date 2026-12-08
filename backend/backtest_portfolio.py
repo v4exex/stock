@@ -1,5 +1,6 @@
 # DB 일봉으로 포트폴리오 백테스트를 돌려 요약을 출력한다 (읽기만 함). 결과는 DB에 저장하지 않는다
-# 사용: uv run python backtest_portfolio.py [원금]   (원금 기본 9,000,000원)
+# 사용: uv run python backtest_portfolio.py [원금] [--universe]   (원금 기본 9,000,000원)
+# --universe: 신호일 전날 기준 유니버스 조건(시총 · 종가 · 거래대금, 5절)을 통과한 신호만 쓴다. 마스터 파일을 내려받는다
 import sys
 
 from sqlalchemy.orm import Session
@@ -7,11 +8,13 @@ from sqlalchemy.orm import Session
 from check_splits import load_rows
 from count_signals import signals_of
 from database import engine
+from kis_universe import load_candidates
 from rn_fill import entries_from_signals
 from rn_config import BUY_COST_RATE, SELL_COST_RATE
 from rn_equity import Series, close_series, equity_curve, max_drawdown
 from rn_portfolio import PRIORITIES, Candidate, percentile, random_baseline, rank_pct, run_portfolio, summarize
 from rn_stats import stats_lines, trade_stats
+from rn_universe_at import apply_universe
 from screener import _usable_rows
 
 DEFAULT_CAPITAL = 9_000_000
@@ -51,20 +54,37 @@ def drawdown_of(result, series, days, capital: int):
   curve = equity_curve(positions, days, capital, float(BUY_COST_RATE), float(SELL_COST_RATE))
   return max_drawdown(days, curve)
 
+def tier_lines(result) -> list[str]:
+  # 유니버스 필터를 거쳤다면 대형(10조 이상) / 중소형으로 나눈 집계
+  lines = []
+  for tier_name, label in (('large', '대형'), ('mid', '중소형')):
+    sub = tuple(a for a in result.accepted if a.tier == tier_name)
+    if sub:
+      head, *rest = stats_lines(f'   └ {label}', trade_stats(sub))
+      lines += [head] + ['   ' + line for line in rest]
+  return lines
+
 def report_lines(candidates, series, days, capital: int, mode: str, priority: str = 'drop', seeds: range = range(30)) -> list[str]:
   # 한 가정의 정식 집계 + MDD, 그리고 무작위로 골랐을 때의 MDD 분포
   result = run_portfolio(candidates, capital, 3, priority, mode)
   dd = drawdown_of(result, series, days, capital)
   lines = stats_lines(f'가정 {mode} · {priority}순', trade_stats(result.accepted))
   lines.append(f'   MDD {dd.depth:.1%} (고점 {dd.peak_date} → 저점 {dd.trough_date})')
+  lines += tier_lines(result)
   depths = sorted(drawdown_of(run_portfolio(candidates, capital, 3, 'random', mode, seed=s), series, days, capital).depth for s in seeds)
   lines.append(f'   무작위 {len(seeds)}회 MDD: 최악 5% {percentile(depths, 5):.1%} · 중앙값 {percentile(depths, 50):.1%} · 가장 얕은 95% {percentile(depths, 95):.1%}')
   return lines
 
 if __name__ == '__main__':
-  capital = int(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_CAPITAL
+  numbers = [a for a in sys.argv[1:] if a.isdigit()]
+  capital = int(numbers[0]) if numbers else DEFAULT_CAPITAL
   with Session(engine) as session:
     candidates = build_candidates(load_rows(session))
+  series, days = series_and_days(candidates)   # 필터 전후 비교를 위해 날짜축은 필터 전 전체로 둔다
+  total = len(candidates)
+  if '--universe' in sys.argv:
+    candidates = apply_universe(candidates, {s['code']: s['market_cap'] for s in load_candidates()})
+    print(f'유니버스 필터(신호일 전날 기준): 신호 {total}건 → {len(candidates)}건')
   print(f'신호 {len(candidates)}건, 원금 {capital:,}원 (수수료 · 세금 반영: 왕복 약 0.3%)')
   for mode in 'ABC':
     for priority in PRIORITIES:

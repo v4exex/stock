@@ -16,11 +16,13 @@ class Candidate(NamedTuple):
   entry: Entry
   day_row: dict        # 체결일 일봉 (우선순위 계산용)
   rows: list[dict]     # 그 종목의 쓸 수 있는 전체 일봉 (날짜순)
+  tier: str | None = None   # 유니버스 필터를 거친 경우 'large' · 'mid'
 
 class Accepted(NamedTuple):
   code: str
   trades: tuple[Trade, ...]
   end: date | None     # 마지막 청산일. None이면 데이터 끝까지 열려 있다
+  tier: str | None = None   # 후보의 tier (대형 · 중소형 구분 집계용)
 
 class PortfolioResult(NamedTuple):
   accepted: tuple[Accepted, ...]
@@ -76,7 +78,7 @@ def run_portfolio(candidates: list[Candidate], capital: int, max_positions: int 
       rejected[reason] += 1
       continue
     trades = simulate_scenario(cand.entry, cand.rows, mode, hold_days, steps, unit)
-    accepted.append(Accepted(cand.code, trades, scenario_end(trades)))
+    accepted.append(Accepted(cand.code, trades, scenario_end(trades), cand.tier))
   return PortfolioResult(tuple(accepted), rejected)
 
 class Summary(NamedTuple):
