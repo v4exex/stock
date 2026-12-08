@@ -1,0 +1,64 @@
+# 텔레그램 후보 알림 메시지 만들기 (rn기법.md 7절 · 12절). 텔레그램 라이브러리 없이 글자와 버튼 정보만 만드는 순수 함수
+# 버튼 콜백 데이터는 '동작:종목코드:기준일' (64바이트 제한 안). 같은 종목 · 같은 날 중복 주문을 막는 키로도 쓴다
+from datetime import date
+from typing import NamedTuple
+
+DISCLAIMER = '이 기법의 조건에 맞는 종목이며, 상승을 보장하지 않습니다'
+ACTIONS = ('order', 'price')  # 건너뛰기는 없다: 안 누르면 아무 일도 없고, 신호가 난 선은 반등 전까지 매일 다시 알리므로 눌러도 효과가 없다
+
+class Button(NamedTuple):
+  text: str
+  data: str
+
+class Message(NamedTuple):
+  text: str
+  buttons: list[list[Button]]  # 줄마다 버튼 목록
+
+def callback_data(action: str, code: str, as_of: date) -> str:
+  return f'{action}:{code}:{as_of.isoformat()}'
+
+def parse_callback(data: str) -> tuple[str, str, date]:
+  # 모르는 동작이나 형식이면 ValueError
+  action, code, day = data.split(':')
+  if action not in ACTIONS:
+    raise ValueError(f'알 수 없는 동작: {action}')
+  return action, code, date.fromisoformat(day)
+
+def format_market_cap(market_cap: int) -> str:
+  # 마스터 파일 시총은 억 원 단위
+  return f'{market_cap / 10000:.1f}조' if market_cap >= 10000 else f'{market_cap:,}억'
+
+def _distance_text(candidate) -> str:
+  pct = abs(candidate.distance)
+  if candidate.below:
+    return f'이미 매수가 아래 (예약가보다 {pct:.1%} 낮음)'
+  return f'예약가까지 {pct:.1%} 하락 필요'
+
+def candidate_text(found: dict, live: bool = False) -> str:
+  c = found['candidate']
+  price_label = '현재가' if live else '종가'
+  return '\n'.join([
+    f'📌 {found["name"]} ({found["code"]})',
+    f'{price_label} {found["close"]:,}원 · 시총 {format_market_cap(found["market_cap"])}',
+    f'RN선 {c.lower:,}원 (상단 {c.upper:,}원)',
+    f'예약 매수가 {c.zone_price:,}원 — {_distance_text(c)}',
+    f'상단 -4% 터치 {found["days_since_touch"]}일 전 · 1,500억 거래대금 {found["big_volume_days"]}회',
+    DISCLAIMER,
+  ])
+
+def candidate_buttons(code: str, as_of: date, can_order: bool = True) -> list[list[Button]]:
+  # 3종목이 차면(9절) 새 1차 후보에는 주문 버튼을 주지 않는다
+  first = [Button('✅ 주문', callback_data('order', code, as_of))] if can_order else []
+  return [first + [Button('✏️ 가격 바꾸기', callback_data('price', code, as_of))]]
+
+def header_text(count: int, as_of: date, live: bool = False) -> str:
+  title = f'장중 현재가 기준 {as_of} (확정 아님)' if live else f'{as_of} 마감 기준 내일 후보'
+  body = f'후보 {count}개' if count else '조건에 맞는 후보가 없습니다'
+  return f'{title}\n{body}\n{DISCLAIMER}'
+
+def build_messages(found: list[dict], as_of: date, live: bool = False, can_order: bool = True) -> list[Message]:
+  # 첫 메시지는 요약, 이어서 종목마다 한 메시지(버튼이 종목별이라). 한 메시지가 텔레그램 길이 제한을 넘지 않는다
+  header = Message(header_text(len(found), as_of, live), [])
+  return [header] + [
+    Message(candidate_text(f, live), candidate_buttons(f['code'], as_of, can_order)) for f in found
+  ]
