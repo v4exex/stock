@@ -8,7 +8,8 @@
 ## 스택 · 폴더 — instagram과 같은 모양
 
 - 서버 `backend/` — FastAPI · SQLAlchemy · Alembic · PostgreSQL(`psycopg`) · pytest. 패키지는 `uv`
-  - 파일은 `backend/` 바로 아래에 둔다: `main.py` · `config.py` · `database.py` · `models.py` · `schemas.py` · `deps.py` · `routers/` · `seed.py` · `tests/`. `app/` 같은 폴더를 만들지 않는다
+  - 핵심 파일은 `backend/` 바로 아래에 둔다: `main.py` · `config.py` · `database.py` · `models.py` · `schemas.py` · `deps.py` · `routers/` · `seed.py` · `tests/`. `app/` 같은 폴더는 만들지 않는다
+  - 나머지는 주제별 패키지: `rn/`(RN존 계산) · `kis/`(한투 API) · `collect/`(수집) · `screening/`(후보 스크리너) · `bot/`(텔레그램) · `backtest/`(백테스트, `capital/` 포함). 테스트는 `tests/<패키지>/`에 같은 모양으로 둔다. 스크립트는 `uv run python -m 패키지.모듈`로 실행한다
   - 설정은 `config.py`의 `Settings`(pydantic-settings)가 `backend/.env`에서 읽는다. `DB_URL`은 내가 만들어 둔다
   - 실행은 `uv run fastapi dev`(그래서 `fastapi[standard]`)
   - 서버 주소는 모두 `/api/`로 시작한다

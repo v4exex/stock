@@ -1,0 +1,79 @@
+# 텔레그램 봇 (본인 chat_id에만 반응). 사용: uv run python -m bot.app  (켜 두는 동안만 버튼이 동작한다, 끄려면 Ctrl+C)
+#   /start            하단에 [📡 지금 후보 보기] 상시 버튼을 띄운다
+#   /now 또는 그 버튼  장중 현재가 기준 후보를 다시 계산해 종목별로 보낸다 (오늘 봉은 저장하지 않는다)
+import asyncio
+import re
+from typing import Callable
+
+from telegram import ReplyKeyboardMarkup, Update
+from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
+
+from bot.price import build_price_handlers, remember_sent
+from config import settings
+from screening.service import Screened, screen_live
+from bot.send_candidates import to_markup
+from bot.messages import Message, build_messages
+
+NOW_BUTTON = '📡 지금 후보 보기'
+WAIT_TEXT = '장중 현재가를 조회합니다. 약 2분 걸립니다…'
+BUSY_TEXT = '이미 조회 중입니다. 끝나면 결과가 옵니다.'
+NO_DATA_TEXT = '오늘 장중 데이터가 없습니다 (휴장이거나 장 시작 전)'
+
+def keyboard() -> ReplyKeyboardMarkup:
+  return ReplyKeyboardMarkup([[NOW_BUTTON]], resize_keyboard=True, is_persistent=True)
+
+def live_messages(result: Screened | None) -> list[Message]:
+  # 장중 조회 결과 → 보낼 메시지들. 일부 종목을 못 받았으면 요약에 적는다
+  if result is None:
+    return [Message(NO_DATA_TEXT, [])]
+  messages = build_messages(result.found, result.as_of, live=True)
+  if result.failed:
+    head = messages[0]
+    messages[0] = Message(f'{head.text}\n(받지 못한 종목 {result.failed}개)', head.buttons)
+  return messages
+
+async def reply_all(update: Update, messages: list[Message]) -> None:
+  for message in messages:
+    await update.effective_message.reply_text(message.text, reply_markup=to_markup(message))
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+  await update.effective_message.reply_text('아래 버튼으로 지금 후보를 볼 수 있습니다.', reply_markup=keyboard())
+
+def make_now_handler(compute: Callable[[], Screened | None] = screen_live):
+  async def now(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if context.bot_data.get('busy'):
+      await update.effective_message.reply_text(BUSY_TEXT)
+      return
+    context.bot_data['busy'] = True  # 조회가 겹치지 않게 한다
+    try:
+      await update.effective_message.reply_text(WAIT_TEXT)
+      result = await asyncio.to_thread(compute)  # 동기 함수를 봇이 멈추지 않게 따로 돌린다
+      if result is not None:
+        remember_sent(context.bot_data, result)  # ✏️ 가격 바꾸기가 알림 정보를 찾을 수 있게 기억한다
+      await reply_all(update, live_messages(result))
+    except Exception:
+      await update.effective_message.reply_text('조회 중 오류가 났습니다. 잠시 후 다시 눌러 주세요.')
+      raise
+    finally:
+      context.bot_data['busy'] = False
+  return now
+
+async def register_commands(app: Application) -> None:
+  await app.bot.set_my_commands([('now', '지금 후보 보기'), ('start', '버튼 표시')])
+
+def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital: int | None = None) -> Application:
+  app = Application.builder().token(token).post_init(register_commands).build()
+  mine = filters.Chat(chat_id=chat_id)  # 본인 chat_id가 아니면 반응하지 않는다
+  now = make_now_handler(compute)
+  app.add_handler(CommandHandler('start', start, filters=mine))
+  app.add_handler(CommandHandler('now', now, filters=mine))
+  app.add_handler(MessageHandler(mine & filters.Regex(f'^{re.escape(NOW_BUTTON)}$'), now))
+  for handler in build_price_handlers(chat_id, capital):
+    app.add_handler(handler)
+  return app
+
+if __name__ == '__main__':
+  if not (settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_CHAT_ID):
+    raise SystemExit('.env에 TELEGRAM_BOT_TOKEN과 TELEGRAM_CHAT_ID가 필요합니다')
+  print('봇을 시작합니다. 끄려면 Ctrl+C')
+  build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL).run_polling()

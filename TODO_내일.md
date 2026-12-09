@@ -4,7 +4,7 @@
 
 ## 지금 상태
 - 백테스트 부품과 1차 실행이 끝났다. 결과는 `.claude/rn기법.md` 15절에 기록되어 있다 (커밋 `0510f20`까지).
-- **커밋 전 변경**: `ARM_MAX_DAYS` 구현(`rn_state.py` `scan(max_days=)`, `Signal`/`Entry`의 `armed_since`), 우선순위 `elapsed`(경과일 짧은 순, `rn_portfolio.py`), `backtest_arm.py`, 테스트. 279개 통과. (사용자가 커밋했는지 `git status`로 먼저 확인)
+- **커밋 전 변경**: `ARM_MAX_DAYS` 구현(`rn/state.py` `scan(max_days=)`, `Signal`/`Entry`의 `armed_since`), 우선순위 `elapsed`(경과일 짧은 순, `rn/portfolio.py`), `backtest/arm.py`, 테스트. 279개 통과. (사용자가 커밋했는지 `git status`로 먼저 확인)
 - 15절에는 아직 `ARM_MAX_DAYS` 결과와 경과일 분석이 **반영되지 않았다**.
 
 ## ARM_MAX_DAYS 결과 (15절에 옮길 내용)
@@ -13,7 +13,7 @@
 - 경과일 짧은 순 선택(`elapsed`) vs 무작위 40회 (60일): 5종목 B +133%(무작위보다 높은 비율 100%) · C +143%(100%) · A +115%(62%, 같은 수준). 3종목 B +130%(85%) · C +146%(95%) · A +109%(10%). 하락률순(`drop`)과 거래대금순(`value`)은 무작위보다 **낮음**(0~30%)
 
 ## 내일 할 일 (우선순위 순)
-1. **알림 정렬 변경** (사용자가 "정렬만 바꾸면 되나?"까지 물었고 승인 대기): `backend/screener.py:50`의 정렬 키를 `abs(distance)` → `(days_since_touch, abs(distance))`(경과일 짧은 순, 같으면 매수선에 가까운 순)로. `live_screen`(/now)은 같은 `screen_all`을 쓰므로 자동 적용. 테스트 1개 추가(`tests/test_screener.py`). 선택지: "이미 매수선 아래인 종목은 뒤로"를 맨 앞 키로 넣을지 사용자에게 물어볼 것
+1. **알림 정렬 변경** (사용자가 "정렬만 바꾸면 되나?"까지 물었고 승인 대기): `backend/screener.py:50`의 정렬 키를 `abs(distance)` → `(days_since_touch, abs(distance))`(경과일 짧은 순, 같으면 매수선에 가까운 순)로. `screening/live_screen`(/now)은 같은 `screen_all`을 쓰므로 자동 적용. 테스트 1개 추가(`tests/test_screener.py`). 선택지: "이미 매수선 아래인 종목은 뒤로"를 맨 앞 키로 넣을지 사용자에게 물어볼 것
 2. **A/B/C 재비교 (경과일순 선택 아래)**: 앞서 "60일·5종목·가정 A"로 잠정 결정했는데 그건 무작위 선택 기준. 경과일순에서는 B/C가 A보다 +18~28%p. 결정적 규칙이라 시드가 없으므로 (a) 같은 날 동률을 무작위로 깨는 방식 또는 (b) 연도별/앞뒤 구간 분할로 안정성 확인. 기본 가정을 다시 정할 것
 3. **15절 갱신**: 위 ARM_MAX_DAYS 결과, 경과일 분석, 우선순위 비교(하락률순·거래대금순은 불리), 정렬 변경 결정, 가정 재확인 결과 반영
 4. 설정값 반영은 주문 연결 때: `HOLD_DAYS_DEFAULT` 90→60, `MAX_POSITIONS` 3→5 (잠정, 가정 확정 후). 바꾸면 `first_buy_amount`(원금÷15)와 `tests/test_rn_order_plan.py` 등 영향
@@ -25,8 +25,8 @@
 
 ## 기억할 미결·주의
 - **DART 키가 이 대화의 오류 메시지에 노출됨**: 사용자에게 재발급 권유했음(선택). 새 키는 `.env`에만
-- 비용률(`rn_config.py` `BUY_COST_RATE` 0.05% / `SELL_COST_RATE` 0.25%)은 임시값 — 실제 수수료율·거래세율 확인 필요
+- 비용률(`rn/config.py` `BUY_COST_RATE` 0.05% / `SELL_COST_RATE` 0.25%)은 임시값 — 실제 수수료율·거래세율 확인 필요
 - 한계: 생존 편향(오늘 시총 기준 611종목), 7년 데이터, 시총 근사, 같은 데이터 반복 비교의 과최적화
 - 웹 로그인 여부는 "나중에 정함". 아침 알림 시간·클라우드 이전도 미정
-- 재현: `cd backend; uv run python backtest_portfolio.py --universe` / `backtest_experiments.py 15` / `analyze_hold.py` / `backtest_arm.py 15` (모두 읽기 전용, 수 분 걸림, 백그라운드 권장)
+- 재현: `cd backend; uv run python -m backtest.portfolio --universe` / `backtest/experiments.py 15` / `backtest/backtest/analyze_hold.py` / `backtest/arm.py 15` (모두 읽기 전용, 수 분 걸림, 백그라운드 권장)
 - 규칙: 서버/프론트를 띄웠으면 끝내기 전에 끈다 / 커밋은 사용자가 한다 / 새 패키지는 먼저 묻는다
