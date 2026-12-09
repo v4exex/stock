@@ -47,8 +47,9 @@ def fetch_range(
   start: date,
   end: date,
   fetch: Callable[[str, date, date], list[dict]] = fetch_page,
+  page_size: int = PAGE_SIZE,
 ) -> list[dict]:
-  # 최신 쪽부터 100건씩 받아 start까지 거슬러 올라간다. 오래된 날짜순으로 돌려준다
+  # 최신 쪽부터 page_size건씩 받아 start까지 거슬러 올라간다. 오래된 날짜순으로 돌려준다 (업종 지수는 한 번에 50건이라 page_size를 바꿔 쓴다)
   rows: list[dict] = []
   page_end = end
   while page_end >= start:
@@ -57,7 +58,7 @@ def fetch_range(
       break
     rows.extend(page)
     oldest = min(r['stck_bsop_date'] for r in page)
-    if len(page) < PAGE_SIZE or oldest <= start:
+    if len(page) < page_size or oldest <= start:
       break
     page_end = oldest - timedelta(days=1)
   return sorted((r for r in rows if r['stck_bsop_date'] >= start), key=lambda r: r['stck_bsop_date'])

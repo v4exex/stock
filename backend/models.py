@@ -28,3 +28,19 @@ class DailyPrice(Base):
   prtt_rate: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), comment='분할 비율')
   mod_yn: Mapped[str | None] = mapped_column(String(1), comment='분할 변경 여부 (Y/N)')
   revl_issu_reas: Mapped[str | None] = mapped_column(String(2), comment='재평가 사유 코드. 해당 없으면 빈 값')
+
+class IndexDailyPrice(Base):
+  # 업종 지수 일봉. KIS 국내주식업종기간별시세 inquire_daily_indexchartprice
+  # 컬럼 이름 · 값은 API 응답 그대로. 업종 코드는 응답 output1의 bstp_cls_code (output2에는 없다)
+  __tablename__ = 'index_daily_prices'
+  __table_args__ = {'comment': '업종 지수 일봉 (코스피 · 코스닥 · 코스피200). 시장 상황 판단 · 벤치마크용. 기법과 상관없이 모두 함께 쓴다'}
+
+  bstp_cls_code: Mapped[str] = mapped_column(String(4), primary_key=True, comment='업종 구분 코드 (0001:코스피 종합, 1001:코스닥 종합, 2001:코스피200)')
+  stck_bsop_date: Mapped[date] = mapped_column(Date, primary_key=True, comment='주식 영업 일자')
+  bstp_nmix_oprc: Mapped[Decimal] = mapped_column(Numeric(12, 2), comment='업종 지수 시가')
+  bstp_nmix_hgpr: Mapped[Decimal] = mapped_column(Numeric(12, 2), comment='업종 지수 최고가')
+  bstp_nmix_lwpr: Mapped[Decimal] = mapped_column(Numeric(12, 2), comment='업종 지수 최저가')
+  bstp_nmix_prpr: Mapped[Decimal] = mapped_column(Numeric(12, 2), comment='업종 지수 현재가 (일봉에서는 종가)')
+  acml_vol: Mapped[int] = mapped_column(BigInteger, comment='누적 거래량 (API 값 그대로)')
+  acml_tr_pbmn: Mapped[int] = mapped_column(BigInteger, comment='누적 거래 대금 (API 값 그대로. 코스피 2020-12-30 값 17,928,854로 보아 백만 원 단위로 보인다)')
+  mod_yn: Mapped[str | None] = mapped_column(String(1), comment='변경 여부 (Y/N)')

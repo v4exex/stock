@@ -1,5 +1,5 @@
 # DB에 연결하지 않고 테이블 구조만 확인한다
-from models import DailyPrice
+from models import DailyPrice, IndexDailyPrice
 
 # KIS inquire_daily_itemchartprice output2 컬럼 (원주가). 종목코드는 output1의 stck_shrn_iscd
 KIS_OUTPUT2 = {
@@ -15,5 +15,21 @@ def test_primary_key_is_code_and_date():
 
 def test_every_column_and_table_has_korean_comment():
   table = DailyPrice.__table__
+  assert table.comment
+  assert all(c.comment for c in table.columns)
+
+# KIS inquire_daily_indexchartprice output2 컬럼. 업종 코드는 output1의 bstp_cls_code
+KIS_INDEX_OUTPUT2 = {
+  'stck_bsop_date', 'bstp_nmix_prpr', 'bstp_nmix_oprc', 'bstp_nmix_hgpr', 'bstp_nmix_lwpr', 'acml_vol', 'acml_tr_pbmn', 'mod_yn',
+}
+
+def test_index_columns_are_kis_names_only():
+  assert {c.name for c in IndexDailyPrice.__table__.columns} == KIS_INDEX_OUTPUT2 | {'bstp_cls_code'}
+
+def test_index_primary_key_is_code_and_date():
+  assert [c.name for c in IndexDailyPrice.__table__.primary_key.columns] == ['bstp_cls_code', 'stck_bsop_date']
+
+def test_index_every_column_and_table_has_korean_comment():
+  table = IndexDailyPrice.__table__
   assert table.comment
   assert all(c.comment for c in table.columns)
