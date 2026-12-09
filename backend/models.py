@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Date, Integer, Numeric, String
+from sqlalchemy import BigInteger, Date, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -44,3 +44,18 @@ class IndexDailyPrice(Base):
   acml_vol: Mapped[int] = mapped_column(BigInteger, comment='누적 거래량 (API 값 그대로)')
   acml_tr_pbmn: Mapped[int] = mapped_column(BigInteger, comment='누적 거래 대금 (API 값 그대로. 코스피 2020-12-30 값 17,928,854로 보아 백만 원 단위로 보인다)')
   mod_yn: Mapped[str | None] = mapped_column(String(1), comment='변경 여부 (Y/N)')
+
+class Disclosure(Base):
+  # 종목별 거래소 공시 제목. KIS 종합 시황/공시(제목) news_title, 뉴스 제공 업체 코드 F(거래소 공시)만 받는다
+  # 컬럼 이름 · 값은 API 응답 그대로. 본문은 없고 제목뿐이다. 악재 공시 판정(유상증자 · 회생절차 등)에 쓴다
+  __tablename__ = 'disclosures'
+  __table_args__ = {'comment': '종목별 거래소 공시 제목 (2020년 이후). 악재 공시 필터 · 알림용. 기법과 상관없이 모두 함께 쓴다'}
+
+  cntt_usiq_srno: Mapped[str] = mapped_column(String(20), primary_key=True, comment='콘텐츠 사용자 일련번호 (공시 하나의 고유 번호)')
+  iscd1: Mapped[str] = mapped_column(String(12), primary_key=True, comment='종목코드 1 (조회한 종목)')
+  news_ofer_entp_code: Mapped[str] = mapped_column(String(2), comment='뉴스 제공 업체 코드 (F: 거래소 공시)')
+  data_dt: Mapped[date] = mapped_column(Date, comment='작성 일자')
+  data_tm: Mapped[str] = mapped_column(String(6), comment='작성 시간 (HHMMSS)')
+  hts_pbnt_titl_cntt: Mapped[str] = mapped_column(Text, comment='HTS 공시 제목 내용')
+  news_lrdv_code: Mapped[str | None] = mapped_column(String(4), comment='뉴스 대구분 코드 (거래소 공시에서 01 · 02 · 03 · 04 · 10을 확인했다)')
+  dorg: Mapped[str | None] = mapped_column(String(40), comment='자료원 (거래소 공시)')
