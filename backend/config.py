@@ -11,8 +11,9 @@ class Settings(BaseSettings):
   TELEGRAM_CHAT_ID: int | None = None    # 알림을 받을 본인 chat_id (봇은 이 id에만 반응한다)
   TOTAL_CAPITAL: int | None = None       # 총 원금(원). 1차 주문 금액의 기준이며 평가금액 · 예수금이 아니다 (rn기법.md 9절)
   DART_API_KEY: str | None = None        # DART 오픈API 인증키 (공시 연결 때 사용). .env에만 두고 로그에 찍지 않는다
+  KIS_ACCOUNT_NO: str | None = None      # 한국투자증권 계좌번호 '12345678-01' (앞 8자리-상품코드 2자리). .env에만 두고 로그에 찍지 않는다
 
-  @field_validator('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'TOTAL_CAPITAL', 'DART_API_KEY', mode='before')
+  @field_validator('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'TOTAL_CAPITAL', 'DART_API_KEY', 'KIS_ACCOUNT_NO', mode='before')
   @classmethod
   def blank_is_none(cls, value):
     # .env에 `TELEGRAM_CHAT_ID=`처럼 비워 둔 줄은 설정 안 함으로 본다
