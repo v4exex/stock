@@ -264,3 +264,6 @@ dist/
 # KIS 접근토큰 캐시
 backend/.kis_token.json
 backend/kis/.kis_token.json
+
+# 외부 참고 저장소 (한투 open-trading-api)
+vendor/
