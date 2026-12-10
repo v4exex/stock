@@ -22,11 +22,11 @@ NO_DATA_TEXT = '오늘 장중 데이터가 없습니다 (휴장이거나 장 시
 def keyboard() -> ReplyKeyboardMarkup:
   return ReplyKeyboardMarkup([[NOW_BUTTON]], resize_keyboard=True, is_persistent=True)
 
-def live_messages(result: Screened | None) -> list[Message]:
+def live_messages(result: Screened | None, capital: int | None = None) -> list[Message]:
   # 장중 조회 결과 → 보낼 메시지들. 일부 종목을 못 받았으면 요약에 적는다
   if result is None:
     return [Message(NO_DATA_TEXT, [])]
-  messages = build_messages(result.found, result.as_of, live=True)
+  messages = build_messages(result.found, result.as_of, live=True, capital=capital)
   if result.failed:
     head = messages[0]
     messages[0] = Message(f'{head.text}\n(받지 못한 종목 {result.failed}개)', head.buttons)
@@ -39,7 +39,7 @@ async def reply_all(update: Update, messages: list[Message]) -> None:
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
   await update.effective_message.reply_text('아래 버튼으로 지금 후보를 볼 수 있습니다.', reply_markup=keyboard())
 
-def make_now_handler(compute: Callable[[], Screened | None] = screen_live):
+def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capital: int | None = None):
   async def now(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if context.bot_data.get('busy'):
       await update.effective_message.reply_text(BUSY_TEXT)
@@ -50,7 +50,7 @@ def make_now_handler(compute: Callable[[], Screened | None] = screen_live):
       result = await asyncio.to_thread(compute)  # 동기 함수를 봇이 멈추지 않게 따로 돌린다
       if result is not None:
         remember_sent(context.bot_data, result)  # ✏️ 가격 바꾸기가 알림 정보를 찾을 수 있게 기억한다
-      await reply_all(update, live_messages(result))
+      await reply_all(update, live_messages(result, capital))
     except Exception:
       await update.effective_message.reply_text('조회 중 오류가 났습니다. 잠시 후 다시 눌러 주세요.')
       raise
@@ -64,7 +64,7 @@ async def register_commands(app: Application) -> None:
 def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital: int | None = None) -> Application:
   app = Application.builder().token(token).post_init(register_commands).build()
   mine = filters.Chat(chat_id=chat_id)  # 본인 chat_id가 아니면 반응하지 않는다
-  now = make_now_handler(compute)
+  now = make_now_handler(compute, capital)
   app.add_handler(CommandHandler('start', start, filters=mine))
   app.add_handler(CommandHandler('now', now, filters=mine))
   app.add_handler(MessageHandler(mine & filters.Regex(f'^{re.escape(NOW_BUTTON)}$'), now))

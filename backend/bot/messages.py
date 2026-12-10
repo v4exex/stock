@@ -3,6 +3,8 @@
 from datetime import date
 from typing import NamedTuple
 
+from rn.order_plan import first_buy_amount, plan_order
+
 DISCLAIMER = '이 기법의 조건에 맞는 종목이며, 상승을 보장하지 않습니다'
 ACTIONS = ('order', 'price', 'confirm', 'reset')  # confirm · reset은 가격 바꾸기 확인 단계의 버튼. 건너뛰기는 없다: 안 누르면 아무 일도 없고, 신호가 난 선은 반등 전까지 매일 다시 알리므로 눌러도 효과가 없다
 
@@ -45,7 +47,16 @@ def bad_news_lines(found: dict) -> list[str]:
   more = [f'· 외 {len(items) - MAX_BAD_NEWS_LINES}건'] if len(items) > MAX_BAD_NEWS_LINES else []
   return [f'⚠️ 최근 악재 공시 {len(items)}건'] + shown + more
 
-def candidate_text(found: dict, live: bool = False) -> str:
+def first_order_lines(found: dict, capital: int | None) -> list[str]:
+  # 예약 매수가 기준 1차 예상 금액 · 수량. 원금(TOTAL_CAPITAL)이 없으면 보여 주지 않는다. 주문이 아니라 안내다
+  if not capital:
+    return []
+  plan = plan_order(found['candidate'].zone_price, first_buy_amount(capital))
+  if plan.quantity == 0:
+    return [f'1차 예상: {plan.skip_reason}']
+  return [f'1차 예상 {plan.amount:,}원 · {plan.quantity:,}주 (예약가 기준)']
+
+def candidate_text(found: dict, live: bool = False, capital: int | None = None) -> str:
   c = found['candidate']
   price_label = '현재가' if live else '종가'
   return '\n'.join([
@@ -53,6 +64,7 @@ def candidate_text(found: dict, live: bool = False) -> str:
     f'{price_label} {found["close"]:,}원 · 시총 {format_market_cap(found["market_cap"])}',
     f'RN선 {c.lower:,}원 (상단 {c.upper:,}원)',
     f'예약 매수가 {c.zone_price:,}원 — {_distance_text(c)}',
+    *first_order_lines(found, capital),
     f'상단 -4% 터치 {found["days_since_touch"]}일 전 · 1,500억 거래대금 {found["big_volume_days"]}회',
     *bad_news_lines(found),
     DISCLAIMER,
@@ -68,11 +80,11 @@ def header_text(count: int, as_of: date, live: bool = False) -> str:
   body = f'후보 {count}개' if count else '조건에 맞는 후보가 없습니다'
   return f'{title}\n{body}\n{DISCLAIMER}'
 
-def build_messages(found: list[dict], as_of: date, live: bool = False, can_order: bool = True) -> list[Message]:
+def build_messages(found: list[dict], as_of: date, live: bool = False, can_order: bool = True, capital: int | None = None) -> list[Message]:
   # 첫 메시지는 요약, 이어서 종목마다 한 메시지(버튼이 종목별이라). 한 메시지가 텔레그램 길이 제한을 넘지 않는다
   header = Message(header_text(len(found), as_of, live), [])
   return [header] + [
-    Message(candidate_text(f, live), candidate_buttons(f['code'], as_of, can_order)) for f in found
+    Message(candidate_text(f, live, capital), candidate_buttons(f['code'], as_of, can_order)) for f in found
   ]
 
 def price_change_text(zone_price: int, price: int, floored_from, plan) -> str:

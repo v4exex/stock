@@ -4,6 +4,7 @@
 #   --messages 를 붙이면 텔레그램 알림 글자와 버튼을 미리 보여 준다 (보내지는 않는다)
 import sys
 
+from config import settings
 from screening.service import Screened, screen_confirmed, screen_live
 from bot.messages import build_messages
 
@@ -14,7 +15,7 @@ def line(f: dict) -> str:
           f' · 거리 {c.distance:.1%} · 시총 {f["market_cap"]:,}억 · 1,500억 {f["big_volume_days"]}회 · 상단 터치 {f["days_since_touch"]}일 전{below}')
 
 def show_messages(result: Screened, live: bool) -> None:
-  for message in build_messages(result.found, result.as_of, live):
+  for message in build_messages(result.found, result.as_of, live, capital=settings.TOTAL_CAPITAL):
     print('-' * 40)
     print(message.text)
     for row in message.buttons:

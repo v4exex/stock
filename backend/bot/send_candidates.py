@@ -33,7 +33,7 @@ async def send_messages(messages: list[Message], token: str, chat_id: int) -> No
       await bot.send_message(chat_id=chat_id, text=message.text, reply_markup=to_markup(message))
 
 def demo_messages() -> list[Message]:
-  return [Message(DEMO_NOTICE, [])] + build_messages([demo_found()], now_kst().date())
+  return [Message(DEMO_NOTICE, [])] + build_messages([demo_found()], now_kst().date(), capital=settings.TOTAL_CAPITAL)
 
 if __name__ == '__main__':
   if '--demo' not in sys.argv:

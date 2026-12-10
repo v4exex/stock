@@ -94,3 +94,18 @@ def test_candidate_text_shows_bad_news_warning_and_caps_lines():
 def test_no_warning_lines_without_bad_news():
   from bot.messages import bad_news_lines
   assert bad_news_lines({}) == [] and bad_news_lines({'bad_news': []}) == []
+
+# ── 1차 예상 금액 ──
+
+def test_first_order_line_shows_amount_and_shares_when_capital_given():
+  from bot.messages import first_order_lines
+  f = found('A')   # 예약가 기준: 원금 1,500만 원이면 1차 200만 원
+  zone = f['candidate'].zone_price
+  line = first_order_lines(f, 15_000_000)[0]
+  assert line == f'1차 예상 {2_000_000 // zone * zone:,}원 · {2_000_000 // zone:,}주 (예약가 기준)'
+  assert '1차 예상' in candidate_text(f, capital=15_000_000) and '1차 예상' not in candidate_text(f)
+
+def test_first_order_line_hidden_without_capital_and_explains_when_under_one_share():
+  from bot.messages import first_order_lines
+  assert first_order_lines(found('A'), None) == []
+  assert '1주 가격' in first_order_lines(found('A'), 15_000)[0]   # 1차 2,000원 < 1주
