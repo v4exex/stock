@@ -47,7 +47,7 @@ def candidate_text(found: dict, live: bool = False) -> str:
   ])
 
 def candidate_buttons(code: str, as_of: date, can_order: bool = True) -> list[list[Button]]:
-  # 3종목이 차면(9절) 새 1차 후보에는 주문 버튼을 주지 않는다
+  # 종목 수가 MAX_POSITIONS(5)만큼 차면(9절) 새 1차 후보에는 주문 버튼을 주지 않는다
   first = [Button('✅ 주문', callback_data('order', code, as_of))] if can_order else []
   return [first + [Button('✏️ 가격 바꾸기', callback_data('price', code, as_of))]]
 

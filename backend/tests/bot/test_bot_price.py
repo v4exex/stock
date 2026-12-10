@@ -14,7 +14,7 @@ from bot.messages import callback_data
 
 DAY = date(2026, 12, 8)
 CHAT = 111
-CAPITAL = 9_000_000  # 1차 금액 1,000,000원
+CAPITAL = 15_000_000  # 1차 금액 2,000,000원
 
 def found() -> dict:
   return {'code': '251270', 'name': '넷마블', 'close': 31250, 'limit_base': 31250,
@@ -74,11 +74,11 @@ def test_bad_price_asks_again_and_valid_price_goes_to_confirm():
   update, message, _ = make_update(text='31234')
   assert run(flow['got_price'](update, context)) == CONFIRM
   text, markup = message.sent[0]
-  assert '31,234원 → 호가 단위로 내림 31,200원' in text and '수량 32주' in text
+  assert '31,234원 → 호가 단위로 내림 31,200원' in text and '수량 64주' in text
   assert [b.text for row in markup.inline_keyboard for b in row] == ['✅ 이 가격으로 주문', '↩️ 원래 가격']
 
 def test_less_than_one_share_has_no_confirm_button():
-  flow, _, _, context, _ = start_flow(capital=90_000)  # 1차 금액 10,000원 < 1주
+  flow, _, _, context, _ = start_flow(capital=90_000)  # 1차 금액 12,000원 < 1주
   update, message, _ = make_update(text='31200')
   assert run(flow['got_price'](update, context)) == CONFIRM
   _, markup = message.sent[0]

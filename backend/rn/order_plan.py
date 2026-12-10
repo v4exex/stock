@@ -2,7 +2,7 @@
 from datetime import date, timedelta
 from typing import NamedTuple
 
-from rn.config import HOLD_DAYS_CHOICES, MAX_POSITIONS, SECOND_BUY_MULTIPLIER
+from rn.config import FIRST_BUY_DENOMINATOR, FIRST_BUY_FIFTEENTHS, HOLD_DAYS_CHOICES, MAX_POSITIONS, SECOND_BUY_MULTIPLIER
 from rn.price import second_buy_price
 
 class OrderPlan(NamedTuple):
@@ -13,15 +13,15 @@ class OrderPlan(NamedTuple):
   reduced: bool = False    # 현금이 모자라 목표 금액보다 줄였는가
 
 def first_buy_amount(capital: int) -> int:
-  # 원금 ÷ (최대 3종목 × 3) = 1/9. 정수 나눗셈으로 원 단위 내림 (1/9를 소수로 곱하면 900만 원이 999,999원이 된다)
-  return capital // (MAX_POSITIONS * (1 + SECOND_BUY_MULTIPLIER))
+  # 원금의 2/15. 정수 계산으로 원 단위 내림 (소수로 곱하면 오차가 생긴다)
+  return capital * FIRST_BUY_FIFTEENTHS // FIRST_BUY_DENOMINATOR
 
 def second_buy_amount(capital: int) -> int:
-  # 2차 금액은 1차의 2배 (원금의 2/9)
+  # 2차 금액은 1차의 2배 (원금의 4/15)
   return first_buy_amount(capital) * SECOND_BUY_MULTIPLIER
 
 def has_room(open_positions: int) -> bool:
-  # 보유 + 미체결 종목 수가 3 미만이어야 새 1차 주문을 낼 수 있다
+  # 보유 + 미체결 종목 수가 MAX_POSITIONS(5) 미만이어야 새 1차 주문을 낼 수 있다
   return open_positions < MAX_POSITIONS
 
 def plan_order(price: int, target_amount: int, cash: int | None = None) -> OrderPlan:
@@ -35,13 +35,13 @@ def plan_order(price: int, target_amount: int, cash: int | None = None) -> Order
   return OrderPlan(price, quantity, price * quantity, None, reduced)
 
 def plan_first_order(capital: int, zone_price: int, open_positions: int, cash: int | None = None) -> OrderPlan:
-  # 1차: zone_price에 원금의 1/9. 3종목이 차 있으면 새 1차 주문은 건너뛴다
+  # 1차: zone_price에 원금의 2/15. 5종목이 차 있으면 새 1차 주문은 건너뛴다
   if not has_room(open_positions):
     return OrderPlan(zone_price, 0, 0, f'보유·미체결이 이미 {MAX_POSITIONS}종목이라 새 종목은 주문하지 않습니다')
   return plan_order(zone_price, first_buy_amount(capital), cash)
 
 def plan_second_order(capital: int, zone_price: int, cash: int | None = None, price: int | None = None) -> OrderPlan:
-  # 2차: 기본 가격은 원래 기준가 zone_price × 0.80(호가 내림), 금액은 원금의 2/9. 사용자가 가격을 바꿨으면 price로 받는다
+  # 2차: 기본 가격은 원래 기준가 zone_price × 0.80(호가 내림), 금액은 원금의 4/15. 사용자가 가격을 바꿨으면 price로 받는다
   return plan_order(price or second_buy_price(zone_price), second_buy_amount(capital), cash)
 
 def second_buy_price_options(zone_price: int, avg_fill_price: int | float) -> list[int]:

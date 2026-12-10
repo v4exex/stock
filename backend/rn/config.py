@@ -18,11 +18,12 @@ VOLUME_THRESHOLD = 150_000_000_000  # 일 거래대금 1,500억 원 (5절). acml
 VOLUME_LOOKBACK_DAYS = 365  # 이 기간(달력일) 안에 확인한다
 VOLUME_MIN_COUNT = 1  # 1,500억 이상인 날이 이만큼 이상이어야 한다
 
-MAX_POSITIONS = 3  # 보유 중인 종목과 미체결 주문이 걸린 종목을 합쳐 센다 (9절)
+MAX_POSITIONS = 5  # 보유 중인 종목과 미체결 주문이 걸린 종목을 합쳐 센다 (9절 · 15-3절 잠정 확정)
 SECOND_BUY_MULTIPLIER = 2  # 2차 금액은 1차의 2배
-FIRST_BUY_PCT = Decimal(1) / (MAX_POSITIONS * (1 + SECOND_BUY_MULTIPLIER))  # 원금의 1/9
+FIRST_BUY_FIFTEENTHS = 2  # 1차 금액 = 원금의 2/15 (2차는 1차의 2배 = 4/15). 5종목이 다 차면 원금의 2배라 투입 원가는 원금(한도 1.0배)을 넘기지 않게 따로 막아야 한다
+FIRST_BUY_DENOMINATOR = 15
 HOLD_DAYS_CHOICES = (60, 90)  # 1차 주문 때 종목별로 고른다 (달력일)
-HOLD_DAYS_DEFAULT = 90
+HOLD_DAYS_DEFAULT = 60
 
 TAKE_PROFIT_STEPS = (Decimal('0.07'), Decimal('0.135'), Decimal('0.20'))  # 백테스트 익절: 평단 대비 이 수익률마다 1/3씩 (9절)
 BREAKEVEN_TRIGGER = Decimal('0.15')  # 백테스트 B · C 가정: 평단 대비 이만큼 고가에 오른 뒤 종가가 평단 이하면 정리 (9절)

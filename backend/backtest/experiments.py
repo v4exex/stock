@@ -17,7 +17,7 @@ TWO_STEPS = (Decimal('0.10'), Decimal('0.20'))   # +10% · +20%에 각 1/2 (9절
 SPLIT_DATE = date(2023, 7, 1)                    # 앞 · 뒤 구간을 나누는 날 (약 3.5년씩)
 
 def variants(mode: str) -> list[tuple[str, Config]]:
-  base = Config(mode=mode)
+  base = Config(mode=mode, max_positions=3, hold_days=90)   # 예전 기준(9절 초기 설정). 현재 설정값(5종목 · 60일)과 따로 고정한다
   return [
     ('기준(90일·3분할·3종목·900만)', base),
     ('1. 보유 60일', base._replace(hold_days=60)),
@@ -39,7 +39,7 @@ if __name__ == '__main__':
     print(f'\n══ 가정 {mode} ══')
     for label, cfg in variants(mode):
       print(evaluation_line(label, evaluate(candidates, series, days, cfg, seeds)), flush=True)
-    base = Config(mode=mode)
+    base = Config(mode=mode, max_positions=3, hold_days=90)
     print(yearly_line('연도별(기준)', evaluate(candidates, series, days, base, seeds)), flush=True)
     for name, part in zip(('앞 구간', '뒤 구간'), split_by_date(candidates, SPLIT_DATE)):
       print(evaluation_line(f'7. {name}({len(part)}건)', evaluate(part, series, days, base, seeds)), flush=True)
