@@ -45,6 +45,22 @@ class IndexDailyPrice(Base):
   acml_tr_pbmn: Mapped[int] = mapped_column(BigInteger, comment='누적 거래 대금 (API 값 그대로. 코스피 2020-12-30 값 17,928,854로 보아 백만 원 단위로 보인다)')
   mod_yn: Mapped[str | None] = mapped_column(String(1), comment='변경 여부 (Y/N)')
 
+class InvestorDailyTrade(Base):
+  # 종목별 투자자 순매수 일별. KIS 종목별 투자자매매동향(일별) investor_trade_by_stock_daily, TR FHPTJ04160001
+  # 컬럼 이름 · 값은 API 응답 그대로 (외국인 · 기관계 · 개인의 수량과 대금 6개만 저장한다). 종목코드는 요청한 코드를 stck_shrn_iscd로 붙인다
+  # 여섯 값이 모두 0인 날(상장 전 · 거래정지 · 미제공)은 저장하지 않는다. 없는 날은 수급 0으로 본다
+  __tablename__ = 'investor_daily_trades'
+  __table_args__ = {'comment': '종목별 투자자 순매수 일별 (외국인 · 기관계 · 개인, 수량 · 대금). 수급 필터 · 백테스트용. 기법과 상관없이 모두 함께 쓴다'}
+
+  stck_shrn_iscd: Mapped[str] = mapped_column(String(12), primary_key=True, comment='주식 단축 종목코드 (예: 005930)')
+  stck_bsop_date: Mapped[date] = mapped_column(Date, primary_key=True, comment='주식 영업 일자')
+  frgn_ntby_qty: Mapped[int] = mapped_column(BigInteger, comment='외국인 순매수 수량 (주). 순매도면 음수')
+  orgn_ntby_qty: Mapped[int] = mapped_column(BigInteger, comment='기관계 순매수 수량 (주). 순매도면 음수')
+  prsn_ntby_qty: Mapped[int] = mapped_column(BigInteger, comment='개인 순매수 수량 (주). 순매도면 음수')
+  frgn_ntby_tr_pbmn: Mapped[int] = mapped_column(BigInteger, comment='외국인 순매수 거래 대금 (API 값 그대로. 삼성전자 2026-12-09 값으로 보아 백만 원 단위)')
+  orgn_ntby_tr_pbmn: Mapped[int] = mapped_column(BigInteger, comment='기관계 순매수 거래 대금 (API 값 그대로, 백만 원 단위)')
+  prsn_ntby_tr_pbmn: Mapped[int] = mapped_column(BigInteger, comment='개인 순매수 거래 대금 (API 값 그대로, 백만 원 단위)')
+
 class Disclosure(Base):
   # 종목별 거래소 공시 제목. KIS 종합 시황/공시(제목) news_title, 뉴스 제공 업체 코드 F(거래소 공시)만 받는다
   # 컬럼 이름 · 값은 API 응답 그대로. 본문은 없고 제목뿐이다. 악재 공시 판정(유상증자 · 회생절차 등)에 쓴다
