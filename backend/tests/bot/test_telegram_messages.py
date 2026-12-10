@@ -79,3 +79,18 @@ def test_confirm_buttons_and_callbacks():
   assert [b.text for r in confirm_buttons('005930', DAY) for b in r] == ['✅ 이 가격으로 주문', '↩️ 원래 가격']
   assert [b.text for r in confirm_buttons('005930', DAY, can_confirm=False) for b in r] == ['↩️ 원래 가격']
   assert parse_callback(confirm_buttons('005930', DAY)[0][0].data)[0] == 'confirm'
+
+# ── 최근 악재 공시 경고 ──
+
+def test_candidate_text_shows_bad_news_warning_and_caps_lines():
+  from datetime import date as _d
+  from screening.bad_news import BadNews
+  from bot.messages import bad_news_lines
+  items = [BadNews(_d(2024, 3, 8 - i), '유상증자', f'유상증자결정 {i}') for i in range(5)]
+  lines = bad_news_lines({'bad_news': items})
+  assert lines[0] == '⚠️ 최근 악재 공시 5건' and len(lines) == 5 and lines[-1] == '· 외 2건'
+  assert lines[1] == '· 03-08 [유상증자] 유상증자결정 0'
+
+def test_no_warning_lines_without_bad_news():
+  from bot.messages import bad_news_lines
+  assert bad_news_lines({}) == [] and bad_news_lines({'bad_news': []}) == []

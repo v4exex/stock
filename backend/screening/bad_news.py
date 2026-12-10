@@ -9,7 +9,7 @@ class Rule(NamedTuple):
   exclude: tuple[str, ...] = ()       # 하나라도 있으면 악재가 아니다 (정정 · 결과 · 해제 같은 오탐)
 
 BAD_NEWS: dict[str, Rule] = {
-  '유상증자': Rule(('유상증자결정',), ('종속회사', '발행결과', '청약결과', '추가상장', '철회')),
+  '유상증자': Rule(('유상증자결정',), ('종속회사', '자회사', '발행결과', '청약결과', '추가상장', '철회')),
   '유동성위기': Rule(('회생절차개시', '부도발생', '관리종목지정', '의견거절', '부적정', '자본잠식'), ('해제', '해소', '우려', '예고')),
   '횡령배임': Rule(('횡령', '배임'), ('혐의없음',)),
 }
@@ -33,6 +33,17 @@ def recent_before(dates: list[date], day: date, window: int) -> bool:
   # day 당일을 포함해 직전 window일 안에 악재 공시가 있었나 (매수 제외 판정)
   i = bisect_left(dates, day - timedelta(days=window))
   return i < len(dates) and dates[i] <= day
+
+class BadNews(NamedTuple):
+  day: date
+  kind: str
+  title: str
+
+def recent_bad_news(titles: list[tuple[date, str]], as_of: date, window: int) -> list[BadNews]:
+  # (작성 일자, 제목) 중 as_of 당일을 포함해 직전 window일 안의 악재 공시. 최신순, 한 공시가 여러 악재면 첫 악재 이름만
+  since = as_of - timedelta(days=window)
+  found = [BadNews(day, kinds[0], title) for day, title in titles if since <= day <= as_of and (kinds := kinds_of(title))]
+  return sorted(found, key=lambda b: b.day, reverse=True)
 
 def first_between(dates: list[date], after: date, until: date) -> date | None:
   # after 다음 날부터 until(포함)까지 처음 나온 악재 공시 날짜 (보유 중 정리 판정)

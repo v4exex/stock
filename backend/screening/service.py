@@ -10,6 +10,7 @@ from database import engine
 from kis.universe import load_candidates
 from screening.live_screen import fetch_live_bars, screen_now
 from kis.market_hours import confirmed_rows, last_closed_date, now_kst
+from screening.bad_news_alert import with_bad_news
 from screening.screener import screen_all
 from screening.universe_filter import select_universe
 
@@ -35,7 +36,7 @@ def screen_confirmed() -> Screened:
   # 확정 일봉 기준 "내일 후보"
   rows_by_code, as_of = load_confirmed()
   universe = select_universe(load_candidates(), rows_by_code, as_of)
-  return Screened(as_of, universe, screen_all(universe, rows_by_code, as_of))
+  return Screened(as_of, universe, with_bad_news(screen_all(universe, rows_by_code, as_of), as_of))
 
 def screen_live() -> Screened | None:
   # 장중 현재가 기준 후보. 오늘 장중 데이터가 없으면(휴장 · 장 시작 전) None
@@ -45,4 +46,4 @@ def screen_live() -> Screened | None:
   bars, failed = fetch_live_bars([s['code'] for s in universe], today, fetch=with_throttle_and_retry())
   if not bars:
     return None
-  return Screened(today, universe, screen_now(universe, rows_by_code, bars, today), len(bars), len(failed))
+  return Screened(today, universe, with_bad_news(screen_now(universe, rows_by_code, bars, today), today), len(bars), len(failed))

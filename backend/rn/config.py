@@ -24,6 +24,7 @@ FIRST_BUY_FIFTEENTHS = 2  # 1차 금액 = 원금의 2/15 (2차는 1차의 2배 =
 FIRST_BUY_DENOMINATOR = 15
 HOLD_DAYS_CHOICES = (60, 90)  # 1차 주문 때 종목별로 고른다 (달력일)
 HOLD_DAYS_DEFAULT = 60
+BAD_NEWS_WINDOW_DAYS = 10  # 알림에 "최근 악재 공시"로 보여 줄 기간(달력일). 백테스트의 제외 기간과 같게 둔다 (15-3절)
 
 TAKE_PROFIT_STEPS = (Decimal('0.07'), Decimal('0.135'), Decimal('0.20'))  # 백테스트 익절: 평단 대비 이 수익률마다 1/3씩 (9절)
 BREAKEVEN_TRIGGER = Decimal('0.15')  # 백테스트 B · C 가정: 평단 대비 이만큼 고가에 오른 뒤 종가가 평단 이하면 정리 (9절)

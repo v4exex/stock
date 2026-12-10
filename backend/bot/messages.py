@@ -34,6 +34,17 @@ def _distance_text(candidate) -> str:
     return f'이미 매수가 아래 (예약가보다 {pct:.1%} 낮음)'
   return f'예약가까지 {pct:.1%} 하락 필요'
 
+MAX_BAD_NEWS_LINES = 3  # 한 종목 경고에 보여 줄 공시 수 (나머지는 건수만)
+
+def bad_news_lines(found: dict) -> list[str]:
+  # 최근 악재 공시 경고. 없으면 빈 목록. 전략 규칙이 아니라 사람이 판단하라는 표시다
+  items = found.get('bad_news') or []
+  if not items:
+    return []
+  shown = [f'· {b.day:%m-%d} [{b.kind}] {b.title[:40]}' for b in items[:MAX_BAD_NEWS_LINES]]
+  more = [f'· 외 {len(items) - MAX_BAD_NEWS_LINES}건'] if len(items) > MAX_BAD_NEWS_LINES else []
+  return [f'⚠️ 최근 악재 공시 {len(items)}건'] + shown + more
+
 def candidate_text(found: dict, live: bool = False) -> str:
   c = found['candidate']
   price_label = '현재가' if live else '종가'
@@ -43,6 +54,7 @@ def candidate_text(found: dict, live: bool = False) -> str:
     f'RN선 {c.lower:,}원 (상단 {c.upper:,}원)',
     f'예약 매수가 {c.zone_price:,}원 — {_distance_text(c)}',
     f'상단 -4% 터치 {found["days_since_touch"]}일 전 · 1,500억 거래대금 {found["big_volume_days"]}회',
+    *bad_news_lines(found),
     DISCLAIMER,
   ])
 

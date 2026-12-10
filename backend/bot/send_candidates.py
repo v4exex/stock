@@ -2,6 +2,7 @@
 # --demo: 가짜 데이터(삼성전자 150,000원)로 알림 모양을 확인한다. 버튼은 아직 눌러도 동작하지 않는다 (처리하는 봇이 없다)
 import asyncio
 import sys
+from datetime import date
 from decimal import Decimal
 
 from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup
@@ -9,6 +10,7 @@ from telegram import Bot, InlineKeyboardButton, InlineKeyboardMarkup
 from config import settings
 from kis.market_hours import now_kst
 from rn.candidate import Candidate
+from screening.bad_news import BadNews
 from bot.messages import Message, build_messages
 
 DEMO_NOTICE = '🧪 테스트 알림입니다. 아래 내용은 가짜 데이터이며, 버튼은 아직 동작하지 않습니다.'
@@ -17,7 +19,8 @@ def demo_found() -> dict:
   # 삼성전자 150,000원: 150,000선(상단 200,000)의 예약가 156,000보다 낮아 "이미 매수가 아래"로 나온다
   candidate = Candidate(lower=150_000, upper=200_000, zone_price=156_000, distance=Decimal(150_000 - 156_000) / 150_000, below=True)
   return {'code': '005930', 'name': '삼성전자', 'close': 150_000, 'market_cap': 10_844_846,
-          'big_volume_days': 243, 'days_since_touch': 12, 'candidate': candidate}
+          'big_volume_days': 243, 'days_since_touch': 12, 'candidate': candidate,
+          'bad_news': [BadNews(date(2026, 12, 8), '유상증자', '삼성전자(주) 유상증자결정(가짜 데이터)')]}
 
 def to_markup(message: Message) -> InlineKeyboardMarkup | None:
   if not message.buttons:
