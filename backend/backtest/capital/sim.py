@@ -8,7 +8,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Callable, NamedTuple
 
-from rn.config import BREAKEVEN_TRIGGER, TAKE_PROFIT_STEPS
+from rn.config import TAKE_PROFIT_STEPS
 from backtest.capital.credit import Credit, equity_curve, liquidate
 from backtest.capital.curve import COSTS, holding_of
 from rn.equity import Drawdown, Series, max_drawdown
@@ -25,7 +25,7 @@ class Plan(NamedTuple):
   credit: Credit = Credit()
   hold_days: int = 60
   steps: tuple[Decimal, ...] = TAKE_PROFIT_STEPS
-  breakeven: Decimal | None = BREAKEVEN_TRIGGER   # 가정 B. None이면 가정 A
+  breakeven: Decimal | None = None   # 기본은 가정 A(본절 없음, 사용자 결정 2026-12-10). 가정 B는 BREAKEVEN_TRIGGER를 넘긴다
 
 def unit_of(own: int, fifteenths: float) -> int:
   # 1차 금액 = 원금의 (fifteenths / 15). 정수 나눗셈
@@ -54,13 +54,14 @@ def cost_before(timeline: tuple[list[date], list[float]], day: date) -> float:
   i = bisect_left(timeline[0], day)
   return timeline[1][i - 1] if i else 0.0
 
-def trade_book(plan: Plan) -> Callable[[Candidate, bool], TradeInfo]:
+def trade_book(plan: Plan, bad_day_of: Callable[[Candidate], date | None] = lambda cand: None) -> Callable[[Candidate, bool], TradeInfo]:
+  # bad_day_of: 후보마다 보유 중 처음 나온 악재 공시 날짜(없으면 None). 있으면 다음 거래일 시가에 정리한다
   # 신호 하나를 2차 있음/없음으로 시뮬레이션한 결과를 기억해 둔다. 같은 Plan의 여러 실행(시드 · 기간)이 같은 책을 쓴다
   cache: dict[tuple, TradeInfo] = {}
   def trade_of(cand: Candidate, second: bool) -> TradeInfo:
     key = (cand.code, cand.entry.date, second)
     if key not in cache:
-      trade = simulate_position(cand.entry, cand.rows, plan.hold_days, plan.steps, plan.breakeven, second, plan.unit, 1)
+      trade = simulate_position(cand.entry, cand.rows, plan.hold_days, plan.steps, plan.breakeven, second, plan.unit, 1, bad_day_of(cand))
       cache[key] = TradeInfo(trade, cost_timeline(trade))
     return cache[key]
   return trade_of

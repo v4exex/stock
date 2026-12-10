@@ -47,6 +47,7 @@ class _Rules(NamedTuple):
   last_day: date                 # 이 날짜가 지난 첫 거래일에 만기 청산
   second_last_day: date | None   # 이 날짜까지 2차 매수 가능. None이면 2차를 쓰지 않는다
   second_price: int
+  bad_news_day: date | None = None   # 이 날짜 다음 거래일 시가에 악재로 정리. None이면 쓰지 않는다
 
 def target_price(avg: Decimal | int, step: Decimal) -> int:
   # 익절 목표가: 평단 × (1 + step), 호가 올림 (매도 지정가가 목표보다 낮아지지 않게)
@@ -104,10 +105,16 @@ def _check_breakeven(state: _State, row: dict, rules: _Rules) -> _State:
     return state._replace(triggered=True, sell_at_open='본절')
   return state._replace(triggered=triggered)
 
+def _forced_reason(rules: _Rules, day: date) -> str | None:
+  # 그날 시가에 무조건 파는 이유: 악재 공시 다음 거래일 · 만기
+  if rules.bad_news_day is not None and day > rules.bad_news_day:
+    return '악재'
+  return '만기' if day > rules.last_day else None
+
 def _step_day(state: _State, row: dict, rules: _Rules) -> tuple[_State, bool]:
   # 하루치. (새 상태, 포지션이 끝났는가). 체결일(2차는 매수한 날)에는 익절 · 본절을 보지 않는다
   day = row['stck_bsop_date']
-  reason = state.sell_at_open or ('만기' if day > rules.last_day else None)
+  reason = state.sell_at_open or _forced_reason(rules, day)
   if reason:
     return _sell(state, day, row['stck_oprc'], state.qty, reason), True
   bought = _second_buy(state, row, rules)
@@ -118,15 +125,17 @@ def _step_day(state: _State, row: dict, rules: _Rules) -> tuple[_State, bool]:
     return state, True
   return _check_breakeven(state, row, rules), False
 
-def _rules(entry: Entry, hold_days: int, steps, breakeven_trigger, second_buy: bool, unit: int) -> _Rules:
+def _rules(entry: Entry, hold_days: int, steps, breakeven_trigger, second_buy: bool, unit: int, bad_news_day: date | None = None) -> _Rules:
   second_last = entry.date + timedelta(days=hold_days // 2) if second_buy else None
-  return _Rules(steps, breakeven_trigger, unit, expiry_date(entry.date, hold_days), second_last, second_buy_price(entry.zone_price))
+  return _Rules(steps, breakeven_trigger, unit, expiry_date(entry.date, hold_days), second_last, second_buy_price(entry.zone_price), bad_news_day)
 
 def simulate_position(entry: Entry, rows: list[dict], hold_days: int = HOLD_DAYS_DEFAULT, steps: tuple[Decimal, ...] = TAKE_PROFIT_STEPS,
-                      breakeven_trigger: Decimal | None = None, second_buy: bool = False, unit: int = UNIT, first_units: int = 1) -> Trade:
+                      breakeven_trigger: Decimal | None = None, second_buy: bool = False, unit: int = UNIT, first_units: int = 1,
+                      bad_news_day: date | None = None) -> Trade:
   # 체결 다음 날부터 일봉을 순서대로 본다 (같은 날 매수와 익절이 겹치면 익절은 다음 날부터, 9절)
   # breakeven_trigger가 None이면 본절 정리를 하지 않는다. second_buy가 True면 2차 허용 기간(보유일의 절반) 안에 2차를 산다
-  rules = _rules(entry, hold_days, steps, breakeven_trigger, second_buy, unit)
+  # bad_news_day를 주면 그 날짜 다음 거래일 시가에 전량 정리한다 (악재 공시가 보유 중에 나온 경우)
+  rules = _rules(entry, hold_days, steps, breakeven_trigger, second_buy, unit, bad_news_day)
   state = _open_state(entry, rules, first_units)
   for row in (r for r in rows if r['stck_bsop_date'] > entry.date):
     state, done = _step_day(state, row, rules)

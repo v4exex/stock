@@ -179,3 +179,18 @@ def test_pnl_with_costs_in_won():
   trade = sim([row(1, 10_000, 12_100, 9_900, 12_000)])
   assert round(scenario_pnl((trade,))) == 1_350
   assert round(scenario_pnl((trade,), 0.0005, 0.0025), 2) == round(11_350 * 0.9975 - 10_000 * 1.0005, 2)
+
+# ── 악재 공시로 정리 ──
+
+def test_bad_news_sells_all_at_next_trading_day_open():
+  rows = [flat(1), flat(2), row(3, 9_000, 9_100, 8_900, 9_000), flat(4)]
+  trade = sim(rows, bad_news_day=day(2))
+  assert trade.closed and trade.exits == (Exit(day(3), 9_000, Fraction(1), '악재'),)
+
+def test_bad_news_on_entry_day_sells_next_day_open():
+  trade = sim([row(1, 9_500, 9_600, 9_400, 9_500), flat(2)], bad_news_day=START)
+  assert trade.exits == (Exit(day(1), 9_500, Fraction(1), '악재'),)
+
+def test_bad_news_after_expiry_changes_nothing():
+  rows = [flat(i) for i in range(1, 100)]
+  assert sim(rows, bad_news_day=day(200)) == sim(rows)

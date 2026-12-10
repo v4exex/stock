@@ -40,8 +40,8 @@ def summary_line(label: str, r: Result) -> str:
 def drawdown_line(dd: Drawdown) -> str:
   return f'MDD {dd.depth:.1%} (고점 {dd.peak_date} → 저점 {dd.trough_date})'
 
-def run_all(plan: Plan, candidates, days, series, seeds: int) -> list[str]:
-  trade_of = trade_book(plan)
+def run_all(plan: Plan, candidates, days, series, seeds: int, trade_of=None) -> list[str]:
+  trade_of = trade_of or trade_book(plan)
   years = years_between(days)
   def one(priority: str, seed: int = 0) -> Result:
     return evaluate(plan, candidates, days, years, series, trade_of, priority, seed)

@@ -11,17 +11,24 @@ from sqlalchemy.orm import Session
 
 from collect.universe import with_throttle_and_retry
 from database import engine
-from kis.disclosure import fetch_page, fetch_range
+from kis.disclosure import DISCLOSURE_CODES, fetch_range, page_fetcher
 from models import DailyPrice, Disclosure
 
 DEFAULT_START = date(2020, 1, 1)
 
-def upsert_rows(session: Session, rows: list[dict]) -> int:
-  if not rows:
-    return 0
+CHUNK_SIZE = 2000  # 한 번에 넣는 행 수. 8컬럼 × 행 수가 PostgreSQL 파라미터 한도(65,535)를 넘으면 안 된다
+
+def chunks(rows: list[dict], size: int = CHUNK_SIZE) -> list[list[dict]]:
+  return [rows[i:i + size] for i in range(0, len(rows), size)]
+
+def upsert_chunk(session: Session, rows: list[dict]) -> None:
   stmt = insert(Disclosure).values(rows)
   updates = {c.name: stmt.excluded[c.name] for c in Disclosure.__table__.columns if not c.primary_key}
   session.execute(stmt.on_conflict_do_update(index_elements=['cntt_usiq_srno', 'iscd1'], set_=updates))
+
+def upsert_rows(session: Session, rows: list[dict]) -> int:
+  for part in chunks(rows):
+    upsert_chunk(session, part)
   return len(rows)
 
 def start_of(last_saved: date | None, override: date | None, default: date = DEFAULT_START) -> date:
@@ -31,11 +38,12 @@ def start_of(last_saved: date | None, override: date | None, default: date = DEF
 def target_codes(session: Session) -> list[str]:
   return sorted(session.scalars(select(distinct(DailyPrice.stck_shrn_iscd))))
 
-def last_saved_dates(session: Session) -> dict[str, date]:
-  query = select(Disclosure.iscd1, func.max(Disclosure.data_dt)).group_by(Disclosure.iscd1)
-  return dict(session.execute(query).all())
+def last_saved_dates(session: Session) -> dict[tuple[str, str], date]:
+  # (종목코드, 제공처 코드)별 마지막 저장일. 제공처마다 따로 이어 받아야 코스닥 공시가 빠지지 않는다
+  query = select(Disclosure.iscd1, Disclosure.news_ofer_entp_code, func.max(Disclosure.data_dt)).group_by(Disclosure.iscd1, Disclosure.news_ofer_entp_code)
+  return {(code, entp): last for code, entp, last in session.execute(query).all()}
 
-def collect(code: str, start: date, fetch=fetch_page) -> int:
+def collect(code: str, start: date, fetch) -> int:
   rows = fetch_range(code, start, fetch=fetch)
   with Session(engine) as session, session.begin():
     return upsert_rows(session, rows)
@@ -49,6 +57,7 @@ if __name__ == '__main__':
   override, only = parse_args(sys.argv[1:])
   with Session(engine) as session:
     codes, saved = only or target_codes(session), last_saved_dates(session)
-  fetch = with_throttle_and_retry(fetch_page)
+  fetchers = {entp: with_throttle_and_retry(page_fetcher(entp)) for entp in DISCLOSURE_CODES}
   for i, code in enumerate(codes, 1):
-    print(f'[{i}/{len(codes)}] {code}: {collect(code, start_of(saved.get(code), override), fetch=fetch)}건', flush=True)
+    counts = {entp: collect(code, start_of(saved.get((code, entp)), override), fetch=f) for entp, f in fetchers.items()}
+    print(f'[{i}/{len(codes)}] {code}: ' + ' '.join(f'{e}={n}건' for e, n in counts.items()), flush=True)

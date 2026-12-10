@@ -1,7 +1,7 @@
 # 네트워크 없이: 응답 변환과 커서 페이징(최신순 40건, 끝 1건 겹침)만 확인한다
 from datetime import date, timedelta
 
-from kis.disclosure import PAGE_SIZE, fetch_range, parse_rows, to_row
+from kis.disclosure import DISCLOSURE_CODES, PAGE_SIZE, fetch_range, page_fetcher, parse_rows, to_row
 
 ITEM = {
   'cntt_usiq_srno': '2024052116335740904', 'news_ofer_entp_code': 'F', 'data_dt': '20240521', 'data_tm': '163357',
@@ -41,3 +41,15 @@ def test_fetch_range_stops_at_start_and_drops_older_rows():
 
 def test_fetch_range_empty_when_no_disclosures():
   assert fetch_range('X', date(2020, 1, 1), fetch=lambda c, d, t: []) == []
+
+def test_both_exchange_and_kosdaq_disclosure_codes_are_fetched():
+  assert DISCLOSURE_CODES == ('F', 'G')
+
+def test_page_fetcher_fixes_provider_code(monkeypatch):
+  seen = []
+  monkeypatch.setattr('kis.disclosure.kis_get', lambda path, tr, params: seen.append(params['FID_NEWS_OFER_ENTP_CODE']) or {'output': []})
+  page_fetcher('G')('000250', None, '')
+  assert seen == ['G']
+
+def test_parse_rows_drops_rows_without_title():
+  assert parse_rows('000250', [{**ITEM, 'hts_pbnt_titl_cntt': ''}, {**ITEM, 'hts_pbnt_titl_cntt': None}]) == []
