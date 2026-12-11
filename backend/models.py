@@ -75,3 +75,22 @@ class Disclosure(Base):
   hts_pbnt_titl_cntt: Mapped[str] = mapped_column(Text, comment='HTS 공시 제목 내용')
   news_lrdv_code: Mapped[str | None] = mapped_column(String(4), comment='뉴스 대구분 코드 (거래소 공시에서 01 · 02 · 03 · 04 · 10을 확인했다)')
   dorg: Mapped[str | None] = mapped_column(String(40), comment='자료원 (거래소 공시)')
+
+class RnEntry(Base):
+  # RN존 1차 주문 기록: 1차 주문 한 건당 한 줄 (rn기법.md 12절). KIS가 모르는 정보(어느 선에서 샀는지 · 보유기간)와 낸 주문의 값을 남긴다
+  # 컬럼 이름은 KIS 주문 요청 · 응답 이름 그대로(pdno · ord_dt · odno · ord_qty · ord_unpr). 이름이 없는 칸(account_type · as_of · rn_lower · rn_upper · zone_price · hold_days)만 우리 값이다
+  # 보유수량 · 체결가는 적지 않는다: 계좌 값은 KIS 조회(잔고조회 · 일별주문체결조회)를 기준으로 한다
+  __tablename__ = 'rn_entries'
+  __table_args__ = {'comment': 'RN존 1차 주문 기록 (1차 주문 한 건당 한 줄). 2차 안내 · 만기 알림 · 중복 주문 방지 · 이미 진입한 종목 제외용'}
+
+  ord_dt: Mapped[date] = mapped_column(Date, primary_key=True, comment='주문 일자 (KIS 주문일자)')
+  odno: Mapped[str] = mapped_column(String(10), primary_key=True, comment='주문 번호 (KIS 응답 ODNO)')
+  pdno: Mapped[str] = mapped_column(String(12), comment='상품 번호 = 종목코드 (예: 005930)')
+  account_type: Mapped[str] = mapped_column(String(5), comment='계좌 구분 (live: 실전, paper: 모의)')
+  as_of: Mapped[date] = mapped_column(Date, comment='주문의 근거가 된 알림 기준일. 같은 종목 · 같은 기준일 중복 주문을 막는 키')
+  rn_lower: Mapped[int] = mapped_column(BigInteger, comment='RN선 L (원). 어느 선에서 샀는지')
+  rn_upper: Mapped[int] = mapped_column(BigInteger, comment='RN선 L의 위쪽 선 U (원)')
+  zone_price: Mapped[int] = mapped_column(BigInteger, comment='알림의 예약 매수가 L × 1.04 (원). 가격을 바꿔 주문해도 원래 값을 남긴다. 2차 매수가(× 0.8)의 기준')
+  hold_days: Mapped[int] = mapped_column(Integer, comment='1차 주문 때 고른 보유기간 (달력일, 60 또는 90)')
+  ord_qty: Mapped[int] = mapped_column(BigInteger, comment='주문 수량 (주). KIS 요청 ORD_QTY')
+  ord_unpr: Mapped[int] = mapped_column(BigInteger, comment='주문 단가 (원). KIS 요청 ORD_UNPR. 지정가')

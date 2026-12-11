@@ -13,6 +13,16 @@ class Settings(BaseSettings):
   DART_API_KEY: str | None = None        # DART 오픈API 인증키 (공시 연결 때 사용). .env에만 두고 로그에 찍지 않는다
   KIS_ACCOUNT_NO: str | None = None      # 한국투자증권 계좌번호 '12345678-01' (앞 8자리-상품코드 2자리). .env에만 두고 로그에 찍지 않는다
 
+  TRADING_MODE: str = 'off'              # 'off'(기본, 주문을 내지 않는다) 또는 'live'(실전 주문 허용). 실수로 주문이 나가지 않게 .env에서 직접 live로 바꿔야 한다
+
+  @field_validator('TRADING_MODE', mode='before')
+  @classmethod
+  def normalize_mode(cls, value):
+    mode = value.strip().lower() if isinstance(value, str) else value
+    if mode not in ('off', 'live'):
+      raise ValueError("TRADING_MODE는 'off' 또는 'live'여야 합니다")
+    return mode
+
   @field_validator('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'TOTAL_CAPITAL', 'DART_API_KEY', 'KIS_ACCOUNT_NO', mode='before')
   @classmethod
   def blank_is_none(cls, value):

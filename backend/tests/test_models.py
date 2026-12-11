@@ -39,3 +39,10 @@ def test_disclosure_primary_key_and_korean_comments():
   table = Disclosure.__table__
   assert [c.name for c in table.primary_key.columns] == ['cntt_usiq_srno', 'iscd1']
   assert table.comment and all(c.comment for c in table.columns)
+
+def test_rn_entry_table_structure():
+  from models import RnEntry
+  table = RnEntry.__table__
+  assert [c.name for c in table.primary_key.columns] == ['ord_dt', 'odno']
+  assert {c.name for c in table.columns} == {'ord_dt', 'odno', 'pdno', 'account_type', 'as_of', 'rn_lower', 'rn_upper', 'zone_price', 'hold_days', 'ord_qty', 'ord_unpr'}
+  assert table.comment and all(c.comment for c in table.columns)
