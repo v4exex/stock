@@ -36,22 +36,26 @@ def get_token() -> str:
   TOKEN_PATH.write_text(json.dumps({'access_token': body['access_token'], 'expires_at': expires_at}), encoding='utf-8')
   return body['access_token']
 
-def kis_get(path: str, tr_id: str, params: dict) -> dict:
+def _headers(tr_id: str) -> dict:
+  return {
+    'authorization': f'Bearer {get_token()}',
+    'appkey': settings.KIS_APP_KEY,
+    'appsecret': settings.KIS_APP_SECRET,
+    'tr_id': tr_id,
+    'custtype': 'P',
+  }
+
+def _checked(res: httpx.Response) -> dict:
   # 응답 본문 전체를 돌려준다 (rt_cd '0'이 성공). 실패하면 KIS 메시지를 오류로 던진다
-  res = httpx.get(
-    f'{KIS_BASE_URL}{path}',
-    params=params,
-    headers={
-      'authorization': f'Bearer {get_token()}',
-      'appkey': settings.KIS_APP_KEY,
-      'appsecret': settings.KIS_APP_SECRET,
-      'tr_id': tr_id,
-      'custtype': 'P',
-    },
-    timeout=10,
-  )
   res.raise_for_status()
   body = res.json()
   if body.get('rt_cd') != '0':
     raise RuntimeError(f"KIS 오류 {body.get('msg_cd')}: {body.get('msg1')}")
   return body
+
+def kis_get(path: str, tr_id: str, params: dict) -> dict:
+  return _checked(httpx.get(f'{KIS_BASE_URL}{path}', params=params, headers=_headers(tr_id), timeout=10))
+
+def kis_post(path: str, tr_id: str, body: dict) -> dict:
+  # 주문 같은 POST. 본문 키는 KIS 규칙대로 대문자다. 실패하면 KIS 메시지를 오류로 던진다 (재시도하지 않는다: 같은 주문이 두 번 나갈 수 있다)
+  return _checked(httpx.post(f'{KIS_BASE_URL}{path}', json=body, headers=_headers(tr_id), timeout=10))
