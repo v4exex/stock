@@ -3,6 +3,7 @@
 from datetime import date
 from typing import NamedTuple
 
+from rn.config import INVESTOR_FILTER_DAYS
 from rn.order_plan import first_buy_amount, plan_order
 
 DISCLAIMER = '이 기법의 조건에 맞는 종목이며, 상승을 보장하지 않습니다'
@@ -47,6 +48,18 @@ def bad_news_lines(found: dict) -> list[str]:
   more = [f'· 외 {len(items) - MAX_BAD_NEWS_LINES}건'] if len(items) > MAX_BAD_NEWS_LINES else []
   return [f'⚠️ 최근 악재 공시 {len(items)}건'] + shown + more
 
+def _eok(million: int) -> str:
+  # 백만 원 단위 → 억 원 (소수 한 자리)
+  return f'{million / 100:+,.1f}억'
+
+def flow_lines(found: dict) -> list[str]:
+  # 직전 수급 표시. 양매수(직전 10거래일 외국인 · 기관계 모두 순매수)면 강조한다. 수급 필터는 이미 통과한 후보다
+  pair = found.get('flow5')
+  if pair is None:
+    return ['수급: 데이터 없음'] if 'flow5' in found else []
+  both = ['🔥 양매수 (직전 10거래일 외국인 · 기관 모두 순매수)'] if found.get('both10') else []
+  return both + [f'수급 직전 {INVESTOR_FILTER_DAYS}거래일: 외국인 {_eok(pair[0])} · 기관 {_eok(pair[1])}']
+
 def first_order_lines(found: dict, capital: int | None) -> list[str]:
   # 예약 매수가 기준 1차 예상 금액 · 수량. 원금(TOTAL_CAPITAL)이 없으면 보여 주지 않는다. 주문이 아니라 안내다
   if not capital:
@@ -65,24 +78,27 @@ def candidate_text(found: dict, live: bool = False, capital: int | None = None) 
     f'RN선 {c.lower:,}원 (상단 {c.upper:,}원)',
     f'예약 매수가 {c.zone_price:,}원 — {_distance_text(c)}',
     *first_order_lines(found, capital),
+    *flow_lines(found),
     f'상단 -4% 터치 {found["days_since_touch"]}일 전 · 1,500억 거래대금 {found["big_volume_days"]}회',
     *bad_news_lines(found),
     DISCLAIMER,
   ])
 
 def candidate_buttons(code: str, as_of: date, can_order: bool = True) -> list[list[Button]]:
-  # 종목 수가 MAX_POSITIONS(5)만큼 차면(9절) 새 1차 후보에는 주문 버튼을 주지 않는다
+  # 종목 수가 MAX_POSITIONS(3)만큼 차면(9절) 새 1차 후보에는 주문 버튼을 주지 않는다
   first = [Button('✅ 주문', callback_data('order', code, as_of))] if can_order else []
   return [first + [Button('✏️ 가격 바꾸기', callback_data('price', code, as_of))]]
 
-def header_text(count: int, as_of: date, live: bool = False) -> str:
+def header_text(count: int, as_of: date, live: bool = False, excluded: int = 0) -> str:
   title = f'장중 현재가 기준 {as_of} (확정 아님)' if live else f'{as_of} 마감 기준 내일 후보'
   body = f'후보 {count}개' if count else '조건에 맞는 후보가 없습니다'
+  if excluded:
+    body += f' (수급 필터로 {excluded}개 제외)'
   return f'{title}\n{body}\n{DISCLAIMER}'
 
-def build_messages(found: list[dict], as_of: date, live: bool = False, can_order: bool = True, capital: int | None = None) -> list[Message]:
+def build_messages(found: list[dict], as_of: date, live: bool = False, can_order: bool = True, capital: int | None = None, excluded: int = 0) -> list[Message]:
   # 첫 메시지는 요약, 이어서 종목마다 한 메시지(버튼이 종목별이라). 한 메시지가 텔레그램 길이 제한을 넘지 않는다
-  header = Message(header_text(len(found), as_of, live), [])
+  header = Message(header_text(len(found), as_of, live, excluded), [])
   return [header] + [
     Message(candidate_text(f, live, capital), candidate_buttons(f['code'], as_of, can_order)) for f in found
   ]

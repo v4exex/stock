@@ -26,7 +26,7 @@ def live_messages(result: Screened | None, capital: int | None = None) -> list[M
   # 장중 조회 결과 → 보낼 메시지들. 일부 종목을 못 받았으면 요약에 적는다
   if result is None:
     return [Message(NO_DATA_TEXT, [])]
-  messages = build_messages(result.found, result.as_of, live=True, capital=capital)
+  messages = build_messages(result.found, result.as_of, live=True, capital=capital, excluded=result.excluded)
   if result.failed:
     head = messages[0]
     messages[0] = Message(f'{head.text}\n(받지 못한 종목 {result.failed}개)', head.buttons)

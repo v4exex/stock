@@ -15,7 +15,7 @@ def line(f: dict) -> str:
           f' · 거리 {c.distance:.1%} · 시총 {f["market_cap"]:,}억 · 1,500억 {f["big_volume_days"]}회 · 상단 터치 {f["days_since_touch"]}일 전{below}')
 
 def show_messages(result: Screened, live: bool) -> None:
-  for message in build_messages(result.found, result.as_of, live, capital=settings.TOTAL_CAPITAL):
+  for message in build_messages(result.found, result.as_of, live, capital=settings.TOTAL_CAPITAL, excluded=result.excluded):
     print('-' * 40)
     print(message.text)
     for row in message.buttons:
@@ -26,7 +26,7 @@ def show(result: Screened, live: bool = False) -> None:
     return show_messages(result, live)
   title = (f'장중 현재가 기준 {result.as_of} (확정 아님, 받은 종목 {result.fetched}개 · 실패 {result.failed}개)'
            if live else f'기준일 {result.as_of}')
-  print(f'{title} · 유니버스 {len(result.universe)}개 · 후보 {len(result.found)}개')
+  print(f'{title} · 유니버스 {len(result.universe)}개 · 후보 {len(result.found)}개 (수급 필터로 {result.excluded}개 제외)')
   print('이 기법의 조건에 맞는 종목이며, 상승을 보장하지 않습니다')
   for f in result.found:
     print(' ', line(f))

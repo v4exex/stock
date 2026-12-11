@@ -63,14 +63,16 @@ def _reject_reason(cand: Candidate, active: list[Accepted], max_positions: int, 
     return '1주 미만'
   return None
 
-def sort_key(priority: str, seed: int) -> Callable[[Candidate], tuple]:
-  # 날짜순, 같은 날은 우선순위순. 'random'은 시드로 같은 날 순서를 섞는다 (같은 시드면 같은 결과)
+def sort_key(priority: str | Callable[[Candidate], object], seed: int) -> Callable[[Candidate], tuple]:
+  # 날짜순, 같은 날은 우선순위순. 'random'은 시드로 같은 날 순서를 섞는다 (같은 시드면 같은 결과). 함수를 주면 그 값이 작은 쪽이 먼저
+  if callable(priority):
+    return lambda c: (c.entry.date, priority(c))
   if priority == 'random':
     rng = Random(seed)
     return lambda c: (c.entry.date, rng.random())
   return lambda c: (c.entry.date, PRIORITIES[priority](c))
 
-def run_portfolio(candidates: list[Candidate], capital: int, max_positions: int = MAX_POSITIONS, priority: str = 'value',
+def run_portfolio(candidates: list[Candidate], capital: int, max_positions: int = MAX_POSITIONS, priority: str | Callable[[Candidate], object] = 'value',
                   mode: str = 'B', hold_days: int = HOLD_DAYS_DEFAULT, steps: tuple[Decimal, ...] = TAKE_PROFIT_STEPS,
                   seed: int = 0) -> PortfolioResult:
   # 날짜순(같은 날은 우선순위순)으로 신호를 보며 슬롯이 비어 있으면 받는다

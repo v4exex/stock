@@ -99,13 +99,26 @@ def test_no_warning_lines_without_bad_news():
 
 def test_first_order_line_shows_amount_and_shares_when_capital_given():
   from bot.messages import first_order_lines
-  f = found('A')   # 예약가 기준: 원금 1,500만 원이면 1차 200만 원
+  f = found('A')   # 예약가 기준: 원금 1,800만 원이면 1차 200만 원
   zone = f['candidate'].zone_price
-  line = first_order_lines(f, 15_000_000)[0]
+  line = first_order_lines(f, 18_000_000)[0]
   assert line == f'1차 예상 {2_000_000 // zone * zone:,}원 · {2_000_000 // zone:,}주 (예약가 기준)'
-  assert '1차 예상' in candidate_text(f, capital=15_000_000) and '1차 예상' not in candidate_text(f)
+  assert '1차 예상' in candidate_text(f, capital=18_000_000) and '1차 예상' not in candidate_text(f)
 
 def test_first_order_line_hidden_without_capital_and_explains_when_under_one_share():
   from bot.messages import first_order_lines
   assert first_order_lines(found('A'), None) == []
-  assert '1주 가격' in first_order_lines(found('A'), 15_000)[0]   # 1차 2,000원 < 1주
+  assert '1주 가격' in first_order_lines(found('A'), 18_000)[0]   # 1차 2,000원 < 1주
+
+def test_flow_lines_mark_both_buy_and_show_amounts():
+  from bot.messages import flow_lines
+  lines = flow_lines({'flow5': (1234, -200), 'both10': True})
+  assert lines[0].startswith('🔥 양매수') and '외국인 +12.3억' in lines[1] and '기관 -2.0억' in lines[1]
+
+def test_flow_lines_without_both_or_data():
+  from bot.messages import flow_lines
+  assert len(flow_lines({'flow5': (100, 100), 'both10': False})) == 1
+  assert flow_lines({'flow5': None}) == ['수급: 데이터 없음'] and flow_lines({}) == []
+
+def test_header_mentions_excluded_by_flow_filter():
+  assert '수급 필터로 3개 제외' in build_messages([], DAY, excluded=3)[0].text

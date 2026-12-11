@@ -18,10 +18,10 @@ VOLUME_THRESHOLD = 150_000_000_000  # 일 거래대금 1,500억 원 (5절). acml
 VOLUME_LOOKBACK_DAYS = 365  # 이 기간(달력일) 안에 확인한다
 VOLUME_MIN_COUNT = 1  # 1,500억 이상인 날이 이만큼 이상이어야 한다
 
-MAX_POSITIONS = 5  # 보유 중인 종목과 미체결 주문이 걸린 종목을 합쳐 센다 (9절 · 15-3절 잠정 확정)
+MAX_POSITIONS = 3  # 보유 중인 종목과 미체결 주문이 걸린 종목을 합쳐 센다. 수급 필터를 건 백테스트에서 3종목이 수익 대비 낙폭이 가장 좋아 5 → 3 (2026-12-11)
 SECOND_BUY_MULTIPLIER = 2  # 2차 금액은 1차의 2배
-FIRST_BUY_FIFTEENTHS = 2  # 1차 금액 = 원금의 2/15 (2차는 1차의 2배 = 4/15). 5종목이 다 차면 원금의 2배라 투입 원가는 원금(한도 1.0배)을 넘기지 않게 따로 막아야 한다
-FIRST_BUY_DENOMINATOR = 15
+FIRST_BUY_NUMERATOR = 1  # 1차 금액 = 원금의 1/9 (2차는 1차의 2배 = 2/9). 3종목이 다 차도 예약 합계가 원금이라 한도를 따로 막지 않아도 된다
+FIRST_BUY_DENOMINATOR = 9
 HOLD_DAYS_CHOICES = (60, 90)  # 1차 주문 때 종목별로 고른다 (달력일)
 HOLD_DAYS_DEFAULT = 60
 BAD_NEWS_WINDOW_DAYS = 10  # 알림에 "최근 악재 공시"로 보여 줄 기간(달력일). 백테스트의 제외 기간과 같게 둔다 (15-3절)
@@ -34,3 +34,5 @@ BUY_COST_RATE = Decimal('0.0005')    # 매수 수수료 0.05%
 SELL_COST_RATE = Decimal('0.0025')   # 매도 수수료 0.05% + 증권거래세 0.2%
 
 PRICE_LIMIT_PCT = Decimal('0.30')  # 가격제한폭: 전일 종가 ±30%. 이 밖의 주문 가격은 받지 않는다 (12절 가격 직접 입력)
+INVESTOR_FILTER_DAYS = 5   # 수급 필터: 직전 이 거래일 동안 외국인 + 기관계 순매수 대금 합이 0 이하이면 후보에서 뺀다 (백테스트로 정함, 수급은 체결일 이전 값만)
+INVESTOR_BOTH_DAYS = 10    # 양매수 표시: 직전 이 거래일 동안 외국인 합 > 0 이고 기관계 합 > 0 이면 알림에 표시만 한다 (거르지 않는다)

@@ -124,3 +124,10 @@ def test_elapsed_priority_puts_unknown_last():
   cands = [cand('A', 10), cand('B', 10)._replace(entry=cand('B', 10).entry._replace(armed_since=day(9)))]
   result = run_portfolio(cands, CAPITAL, max_positions=1, priority='elapsed')
   assert [a.code for a in result.accepted] == ['B']
+
+def test_sort_key_accepts_function_priority():
+  from rn.portfolio import sort_key
+  from datetime import date
+  from rn.fill import Entry
+  cands = [Candidate(code, Entry(date(2024, 1, 3), 1, 2, 1, 1), {}, []) for code in ('B', 'A')]
+  assert [c.code for c in sorted(cands, key=sort_key(lambda c: c.code, 0))] == ['A', 'B']
