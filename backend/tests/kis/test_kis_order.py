@@ -4,8 +4,8 @@ from datetime import date
 import pytest
 
 from kis.account import Account
-from kis.order import (buy_body, cancel_body, cancel_order, fetch_orders, order_line, order_status, place_buy, to_order,
-                       validate_buy)
+from kis.order import (buy_body, cancel_body, cancel_order, fetch_orders, order_line, order_status, place_buy, split_exchange,
+                       to_order, validate_buy, validate_exchange)
 
 ACCOUNT = Account('12345678', '01')
 FILLED = {'ord_dt': '20261211', 'odno': '0000123', 'orgn_odno': '', 'pdno': '005930', 'prdt_name': '삼성전자', 'ord_dvsn_name': '지정가',
@@ -15,7 +15,7 @@ FILLED = {'ord_dt': '20261211', 'odno': '0000123', 'orgn_odno': '', 'pdno': '005
 def test_buy_body_is_uppercase_strings_with_limit_order():
   body = buy_body(ACCOUNT, '005930', 3, 1000)
   assert body['CANO'] == '12345678' and body['ACNT_PRDT_CD'] == '01' and body['PDNO'] == '005930'
-  assert body['ORD_DVSN'] == '00' and body['ORD_QTY'] == '3' and body['ORD_UNPR'] == '1000' and body['EXCG_ID_DVSN_CD'] == 'KRX'
+  assert body['ORD_DVSN'] == '00' and body['ORD_QTY'] == '3' and body['ORD_UNPR'] == '1000' and body['EXCG_ID_DVSN_CD'] == 'SOR'
   assert all(isinstance(v, str) for v in body.values())
 
 def test_place_buy_uses_real_buy_tr_id_and_lowercases_response():
@@ -65,3 +65,19 @@ def test_validate_buy_rejects_bad_input_in_korean(code, qty, price, word):
 
 def test_validate_buy_accepts_valid_tick():
   assert validate_buy('005930', 1, 70_000) is None and validate_buy('000000', 1, 1_000) is None
+
+def test_exchange_is_chosen_for_buy_and_cancel():
+  assert buy_body(ACCOUNT, '005930', 1, 1000, 'NXT')['EXCG_ID_DVSN_CD'] == 'NXT'
+  assert cancel_body(ACCOUNT, '91252', '0000123', 'KRX')['EXCG_ID_DVSN_CD'] == 'KRX'
+
+def test_list_looks_at_all_exchanges():
+  seen = []
+  fetch_orders(ACCOUNT, date(2026, 12, 11), get=lambda path, tr_id, params: seen.append(params) or {'output1': []})
+  assert seen[0]['EXCG_ID_DVSN_CD'] == 'ALL'
+
+def test_split_exchange_takes_option_out_of_args():
+  assert split_exchange(['005930', '1000', '1']) == (['005930', '1000', '1'], 'SOR')
+  assert split_exchange(['005930', '--거래소', 'nxt', '1000', '1']) == (['005930', '1000', '1'], 'NXT')
+
+def test_validate_exchange_rejects_unknown_in_korean():
+  assert validate_exchange('NXT') is None and '거래소' in validate_exchange('ALL')
