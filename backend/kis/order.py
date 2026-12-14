@@ -1,4 +1,5 @@
 # KIS 주식주문(현금) 매수 · 정정취소 · 일별주문체결조회 (실전). 주문은 사용자가 버튼이나 명령으로 직접 시킨 것만 낸다
+# 실전인지 모의투자인지는 .env의 TRADING_MODE가 정한다 (mock이면 모의, 그 밖은 실전 계좌). 맨 위에 [실전] 또는 [모의투자]가 찍힌다
 # 사용: uv run python -m kis.order buy 종목코드 가격 수량 [--거래소 KRX|SOR|NXT]   (TRADING_MODE=live 일 때만, 1회 금액 상한 안에서)
 #       uv run python -m kis.order list [종목코드]          오늘 주문 · 체결 내역 (KRX · NXT 모두)
 #       uv run python -m kis.order cancel 주문번호 [--거래소 ...]   미체결 주문 전량 취소 (주문한 거래소와 같게)
@@ -12,6 +13,7 @@ from kis.account import Account, parse_account
 from kis.client import kis_get, kis_post
 from kis.market_hours import now_kst
 from kis.order_guard import check_order
+from kis.session import Session, trading_session
 from rn.tick import floor_to_tick
 
 ORDER_PATH = '/uapi/domestic-stock/v1/trading/order-cash'
@@ -110,40 +112,42 @@ def refusal(code: str, qty: int, price: int, today: date, exchange: str = DEFAUL
   return validate_exchange(exchange) or validate_buy(code, qty, price) or check_order(
     mode=settings.TRADING_MODE, capital=settings.TOTAL_CAPITAL, amount=qty * price, key=(code, today, 'first'), today=today, placed=set())
 
-def run_buy(account: Account, args: list[str], exchange: str = DEFAULT_EXCHANGE) -> None:
+def run_buy(account: Account, args: list[str], session: Session, exchange: str = DEFAULT_EXCHANGE) -> None:
   code, price, qty = args[0], int(args[1]), int(args[2])
   today = now_kst().date()
   reason = refusal(code, qty, price, today, exchange)
   if reason:
     raise SystemExit(f'주문하지 않았습니다: {reason}')
-  result = place_buy(account, code, qty, price, exchange=exchange)
+  result = place_buy(account, code, qty, price, session.post, exchange)
   print(f"접수됨: 주문번호 {result['odno']} (거래소 조직번호 {result['krx_fwdg_ord_orgno']}, 시각 {result['ord_tmd']})")
-  for order in fetch_orders(account, today, code, result['odno']):
+  for order in fetch_orders(account, today, code, result['odno'], session.get):
     print(order_line(order))
 
-def run_cancel(account: Account, odno: str, exchange: str = DEFAULT_EXCHANGE) -> None:
+def run_cancel(account: Account, odno: str, session: Session, exchange: str = DEFAULT_EXCHANGE) -> None:
   reason = validate_exchange(exchange)
   if reason:
     raise SystemExit(f'취소하지 않았습니다: {reason}')
   today = now_kst().date()
-  found = fetch_orders(account, today, odno=odno)
+  found = fetch_orders(account, today, odno=odno, get=session.get)
   if not found:
     raise SystemExit(f'오늘 주문 중 주문번호 {odno}을(를) 찾지 못했습니다')
-  result = cancel_order(account, found[0]['ord_orgno'], odno, exchange=exchange)
+  result = cancel_order(account, found[0]['ord_orgno'], odno, session.post, exchange)
   print(f"취소 접수: 새 주문번호 {result['odno']}")
-  for order in fetch_orders(account, today, odno=odno):
+  for order in fetch_orders(account, today, odno=odno, get=session.get):
     print(order_line(order))
 
 if __name__ == '__main__':
   usage = '사용: kis.order buy 종목코드 가격 수량 | list [종목코드] | cancel 주문번호 (buy · cancel은 --거래소 KRX|SOR|NXT)'
   cmd, *rest = sys.argv[1:] or ['']
   rest, exchange = split_exchange(rest)
-  account = parse_account(settings.KIS_ACCOUNT_NO)
+  session = trading_session()
+  account = parse_account(session.account_no)
+  print(f'[{session.label}]')
   if cmd == 'buy' and len(rest) == 3:
-    run_buy(account, rest, exchange)
+    run_buy(account, rest, session, exchange)
   elif cmd == 'cancel' and len(rest) == 1:
-    run_cancel(account, rest[0], exchange)
+    run_cancel(account, rest[0], session, exchange)
   elif cmd == 'list':
-    print('\n'.join(order_line(o) for o in fetch_orders(account, now_kst().date(), rest[0] if rest else '')) or '오늘 주문이 없습니다')
+    print('\n'.join(order_line(o) for o in fetch_orders(account, now_kst().date(), rest[0] if rest else '', get=session.get)) or '오늘 주문이 없습니다')
   else:
     raise SystemExit(usage)

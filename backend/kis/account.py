@@ -4,8 +4,8 @@
 import sys
 from typing import Callable, NamedTuple
 
-from config import settings
 from kis.client import kis_get
+from kis.session import trading_session
 
 BALANCE_PATH = '/uapi/domestic-stock/v1/trading/inquire-balance'
 BALANCE_TR_ID = 'TTTC8434R'     # 실전. 모의는 VTTC8434R
@@ -77,7 +77,9 @@ def balance_lines(balance: Balance) -> list[str]:
   return lines
 
 if __name__ == '__main__':
-  account = parse_account(settings.KIS_ACCOUNT_NO)
-  print('\n'.join(balance_lines(fetch_balance(account))))
+  session = trading_session()
+  account = parse_account(session.account_no)
+  print(f'[{session.label}]')
+  print('\n'.join(balance_lines(fetch_balance(account, session.get))))
   if len(sys.argv) == 3:
-    print('매수가능:', fetch_buyable(account, sys.argv[1], int(sys.argv[2])))
+    print('매수가능:', fetch_buyable(account, sys.argv[1], int(sys.argv[2]), session.get))

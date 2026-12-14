@@ -13,17 +13,22 @@ class Settings(BaseSettings):
   DART_API_KEY: str | None = None        # DART 오픈API 인증키 (공시 연결 때 사용). .env에만 두고 로그에 찍지 않는다
   KIS_ACCOUNT_NO: str | None = None      # 한국투자증권 계좌번호 '12345678-01' (앞 8자리-상품코드 2자리). .env에만 두고 로그에 찍지 않는다
 
-  TRADING_MODE: str = 'off'              # 'off'(기본, 주문을 내지 않는다) 또는 'live'(실전 주문 허용). 실수로 주문이 나가지 않게 .env에서 직접 live로 바꿔야 한다
+  KIS_MOCK_APP_KEY: str | None = None     # 모의투자 앱키 (TRADING_MODE=mock일 때 주문 · 계좌 조회에 쓴다). .env에만 둔다
+  KIS_MOCK_APP_SECRET: str | None = None
+  KIS_MOCK_ACCOUNT_NO: str | None = None  # 모의투자 계좌번호 '12345678-01'
+
+  TRADING_MODE: str = 'off'              # 'off'(기본, 주문을 내지 않는다) · 'mock'(모의투자 주문) · 'live'(실전 주문 허용). 실수로 주문이 나가지 않게 .env에서 직접 바꿔야 한다
 
   @field_validator('TRADING_MODE', mode='before')
   @classmethod
   def normalize_mode(cls, value):
     mode = value.strip().lower() if isinstance(value, str) else value
-    if mode not in ('off', 'live'):
-      raise ValueError("TRADING_MODE는 'off' 또는 'live'여야 합니다")
+    if mode not in ('off', 'mock', 'live'):
+      raise ValueError("TRADING_MODE는 'off' · 'mock' · 'live' 중 하나여야 합니다")
     return mode
 
-  @field_validator('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'TOTAL_CAPITAL', 'DART_API_KEY', 'KIS_ACCOUNT_NO', mode='before')
+  @field_validator('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'TOTAL_CAPITAL', 'DART_API_KEY', 'KIS_ACCOUNT_NO',
+                   'KIS_MOCK_APP_KEY', 'KIS_MOCK_APP_SECRET', 'KIS_MOCK_ACCOUNT_NO', mode='before')
   @classmethod
   def blank_is_none(cls, value):
     # .env에 `TELEGRAM_CHAT_ID=`처럼 비워 둔 줄은 설정 안 함으로 본다

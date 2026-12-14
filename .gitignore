@@ -267,3 +267,6 @@ backend/kis/.kis_token.json
 
 # 외부 참고 저장소 (한투 open-trading-api)
 vendor/
+
+backend/kis/.kis_mock_token.json
+backend/.kis_mock_token.json

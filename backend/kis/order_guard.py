@@ -14,8 +14,8 @@ def order_limit(capital: int) -> int:
 
 def check_order(*, mode: str, capital: int | None, amount: int, key: PlacedKey, today: date, placed: set[PlacedKey]) -> str | None:
   code, as_of, kind = key
-  if mode != 'live':
-    return "주문이 꺼져 있습니다 (.env의 TRADING_MODE가 live가 아닙니다)"
+  if mode not in ('live', 'mock'):
+    return "주문이 꺼져 있습니다 (.env의 TRADING_MODE가 live 또는 mock이 아닙니다)"
   if not capital:
     return '원금(TOTAL_CAPITAL)이 설정되지 않아 주문하지 않습니다'
   if amount <= 0:
