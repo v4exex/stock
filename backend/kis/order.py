@@ -93,9 +93,10 @@ def fetch_orders(account: Account, day: date, code: str = '', odno: str = '', ge
 
 def order_status(order: dict) -> str:
   # 한 주문의 상태를 한국어로: 취소 · 체결 · 일부 체결 · 미체결
-  if order['cncl_yn'] == 'Y':
-    return '취소됨'
   filled, total = order.get('tot_ccld_qty', 0), order.get('ord_qty', 0)
+  # 실제 응답은 취소돼도 cncl_yn이 비어 있다. 체결 0 · 잔량 0이면 취소된 것으로 본다 (취소 주문 자신의 줄도 잔량 0)
+  if order['cncl_yn'] == 'Y' or (not filled and order.get('rmn_qty') == 0):
+    return '취소됨'
   if total and filled >= total:
     return '전량 체결'
   return f'일부 체결 {filled:,}/{total:,}주' if filled else '미체결'

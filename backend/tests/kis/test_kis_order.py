@@ -51,7 +51,7 @@ def test_fetch_orders_sends_day_account_and_converts_numbers():
 
 def test_status_texts():
   assert order_status(to_order(FILLED)) == '전량 체결'
-  assert order_status(to_order({**FILLED, 'tot_ccld_qty': '0'})) == '미체결'
+  assert order_status(to_order({**FILLED, 'tot_ccld_qty': '0', 'rmn_qty': '10'})) == '미체결'
   assert order_status(to_order({**FILLED, 'tot_ccld_qty': '4'})) == '일부 체결 4/10주'
   assert order_status(to_order({**FILLED, 'cncl_yn': 'Y'})) == '취소됨'
 
@@ -81,3 +81,8 @@ def test_split_exchange_takes_option_out_of_args():
 
 def test_validate_exchange_rejects_unknown_in_korean():
   assert validate_exchange('NXT') is None and '거래소' in validate_exchange('ALL')
+
+def test_status_is_cancelled_when_nothing_filled_and_nothing_remains():
+  # 실제 한투 응답: 취소된 원주문은 cncl_yn이 빈 값이고 잔량만 0이 된다
+  assert order_status(to_order({**FILLED, 'tot_ccld_qty': '0', 'rmn_qty': '0'})) == '취소됨'
+  assert order_status(to_order({**FILLED, 'tot_ccld_qty': '0', 'rmn_qty': '10'})) == '미체결'
