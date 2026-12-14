@@ -4,7 +4,8 @@ from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 
-from bot.app import BUSY_TEXT, NO_DATA_TEXT, NOW_BUTTON, WAIT_TEXT, build_app, keyboard, live_messages, make_now_handler
+from bot.app import (BUSY_TEXT, FULL_TEXT, NO_DATA_TEXT, NOW_BUTTON, WAIT_TEXT, build_app, keyboard, live_messages, make_now_handler,
+                     room_for_new)
 from rn.candidate import Candidate
 from screening.service import Screened
 
@@ -27,17 +28,37 @@ class FakeMessage:
   def __init__(self): self.sent = []
   async def reply_text(self, text, reply_markup=None): self.sent.append(text)
 
-def run_handler(compute, bot_data=None):
+def run_handler(compute, bot_data=None, count_open=lambda: set()):
   message = FakeMessage()
   update = SimpleNamespace(effective_message=message)
   context = SimpleNamespace(bot_data={} if bot_data is None else bot_data)
-  asyncio.run(make_now_handler(compute)(update, context))
+  asyncio.run(make_now_handler(compute, count_open=count_open)(update, context))
   return message.sent, context.bot_data
 
 def test_now_handler_sends_wait_then_results_and_releases_lock():
   sent, bot_data = run_handler(lambda: Screened(DAY, [], [found()]))
   assert sent[0] == WAIT_TEXT and '삼성전자 (005930)' in sent[2]
   assert bot_data['busy'] is False
+
+def buttons(messages):
+  return [b.text for m in messages for row in m.buttons for b in row]
+
+def test_live_messages_drop_order_button_and_say_why_when_full():
+  result = Screened(DAY, [], [found()])
+  assert '✅ 주문' in buttons(live_messages(result)) and FULL_TEXT not in live_messages(result)[0].text
+  full = live_messages(result, can_order=False)
+  assert '✅ 주문' not in buttons(full) and '✏️ 가격 바꾸기' in buttons(full) and FULL_TEXT in full[0].text
+
+def test_room_for_new_counts_open_codes_and_keeps_button_when_lookup_fails():
+  assert room_for_new(lambda: {'111111', '222222'}) is True
+  assert room_for_new(lambda: {'111111', '222222', '333333'}) is False
+  def broken(): raise RuntimeError('한투 오류')
+  assert room_for_new(broken) is True   # 누르는 순간 주문 쪽에서 다시 확인한다
+
+def test_now_handler_hides_order_button_when_three_positions_are_open():
+  full = {'111111', '222222', '333333'}
+  sent, _ = run_handler(lambda: Screened(DAY, [], [found()]), count_open=lambda: full)
+  assert FULL_TEXT in sent[1]
 
 def test_now_handler_refuses_while_busy():
   called = []

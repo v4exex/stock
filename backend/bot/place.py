@@ -13,8 +13,10 @@ from kis.order import place_buy, validate_buy
 from kis.order_guard import PlacedKey, check_order
 from kis.session import Session as KisSession, trading_session
 from bot.entry_store import load_placed_keys, save_entry
-from rn.config import HOLD_DAYS_DEFAULT
+from bot.open_positions import fetch_open_codes
+from rn.config import HOLD_DAYS_DEFAULT, MAX_POSITIONS
 from rn.entry import entry_row
+from rn.order_plan import has_room
 
 def refused_text(reason: str) -> str:
   return f'주문하지 않았습니다: {reason}'
@@ -32,12 +34,22 @@ def accepted_text(label: str, found: dict, qty: int, price: int, odno: str) -> s
 
 SAVE_FAILED_TEXT = '⚠️ 주문은 접수되었지만 기록(rn_entries) 저장에 실패했습니다. 이 알림으로는 다시 주문하지 마세요.'
 
+def room_reason(count_open: Callable[[], set[str]]) -> str | None:
+  # 보유 + 미체결이 MAX_POSITIONS(3)종목이면 새 1차 주문을 막는다. 조회에 실패하면 모르는 채로 주문하지 않는다
+  try:
+    codes = count_open()
+  except Exception as error:
+    return f'보유 · 미체결 종목을 확인하지 못했습니다 ({error})'
+  return None if has_room(len(codes)) else f'보유·미체결이 이미 {MAX_POSITIONS}종목이라 새 종목은 주문하지 않습니다'
+
 def first_order(found: dict, as_of: date, price: int, qty: int, *, mode: str, capital: int | None, today: date, kis: KisSession,
-                load_placed: Callable[[], set[PlacedKey]], save: Callable[[dict], None], place: Callable = place_buy) -> str:
+                load_placed: Callable[[], set[PlacedKey]], save: Callable[[dict], None], count_open: Callable[[], set[str]],
+                place: Callable = place_buy) -> str:
   # 사용자에게 보여 줄 한국어 결과 글을 돌려준다. 접수되었을 때만 기록하고, 기록이 실패해도 주문은 이미 나간 것이다
   code = found['code']
   reason = validate_buy(code, qty, price) or check_order(
-    mode=mode, capital=capital, amount=qty * price, key=(code, as_of, 'first'), today=today, placed=load_placed())
+    mode=mode, capital=capital, amount=qty * price, key=(code, as_of, 'first'), today=today, placed=load_placed()
+  ) or room_reason(count_open)
   if reason:
     return refused_text(reason)
   try:
@@ -68,5 +80,6 @@ def live_first_order(found: dict, as_of: date, price: int, qty: int) -> str:
     with Session(engine) as db, db.begin():
       save_entry(db, row)
 
+  kis = trading_session()
   return first_order(found, as_of, price, qty, mode=settings.TRADING_MODE, capital=settings.TOTAL_CAPITAL, today=now_kst().date(),
-                     kis=trading_session(), load_placed=load_placed, save=save)
+                     kis=kis, load_placed=load_placed, save=save, count_open=lambda: fetch_open_codes(kis))

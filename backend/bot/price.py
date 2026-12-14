@@ -45,7 +45,7 @@ async def send_order(bot_data: dict, place_order: PlaceOrder, found: dict, day: 
     return DUPLICATE_TEXT
   ordering.add(key)
   text = await asyncio.to_thread(place_order, found, day, price, qty)
-  if text.startswith(('주문하지 않았습니다', '주문이 거절')):
+  if text.startswith(('주문하지 않았습니다', '주문이 거절')):   # 보유 한도로 막힌 경우도 여기 들어온다
     ordering.discard(key)
   return text
 

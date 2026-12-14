@@ -8,8 +8,11 @@ from typing import Callable
 from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
+from bot.open_positions import fetch_open_codes
 from bot.price import build_price_handlers, remember_sent
 from config import settings
+from rn.config import MAX_POSITIONS
+from rn.order_plan import has_room
 from screening.service import Screened, screen_live
 from bot.send_candidates import to_markup
 from bot.messages import Message, build_messages
@@ -17,19 +20,28 @@ from bot.messages import Message, build_messages
 NOW_BUTTON = '📡 지금 후보 보기'
 WAIT_TEXT = '장중 현재가를 조회합니다. 약 2분 걸립니다…'
 BUSY_TEXT = '이미 조회 중입니다. 끝나면 결과가 옵니다.'
-NO_DATA_TEXT = '오늘 장중 데이터가 없습니다 (휴장이거나 장 시작 전)'
+FULL_TEXT = f'보유·미체결이 이미 {MAX_POSITIONS}종목이라 새 주문 버튼은 없습니다'
+NO_DATA_TEXT ='오늘 장중 데이터가 없습니다 (휴장이거나 장 시작 전)'
 
 def keyboard() -> ReplyKeyboardMarkup:
   return ReplyKeyboardMarkup([[NOW_BUTTON]], resize_keyboard=True, is_persistent=True)
 
-def live_messages(result: Screened | None, capital: int | None = None) -> list[Message]:
-  # 장중 조회 결과 → 보낼 메시지들. 일부 종목을 못 받았으면 요약에 적는다
+def room_for_new(count_open: Callable[[], set[str]]) -> bool:
+  # 새 1차 주문 자리가 있는가. 조회에 실패하면 버튼은 남긴다 (누르는 순간 주문 쪽에서 다시 확인해 막는다)
+  try:
+    return has_room(len(count_open()))
+  except Exception:
+    return True
+
+def live_messages(result: Screened | None, capital: int | None = None, can_order: bool = True) -> list[Message]:
+  # 장중 조회 결과 → 보낼 메시지들. 일부 종목을 못 받았으면 요약에 적고, 자리가 없으면 주문 버튼을 뺀다고 적는다
   if result is None:
     return [Message(NO_DATA_TEXT, [])]
-  messages = build_messages(result.found, result.as_of, live=True, capital=capital, excluded=result.excluded)
-  if result.failed:
+  messages = build_messages(result.found, result.as_of, live=True, can_order=can_order, capital=capital, excluded=result.excluded)
+  notes = ([f'(받지 못한 종목 {result.failed}개)'] if result.failed else []) + ([FULL_TEXT] if not can_order else [])
+  if notes:
     head = messages[0]
-    messages[0] = Message(f'{head.text}\n(받지 못한 종목 {result.failed}개)', head.buttons)
+    messages[0] = Message('\n'.join([head.text, *notes]), head.buttons)
   return messages
 
 async def reply_all(update: Update, messages: list[Message]) -> None:
@@ -39,7 +51,8 @@ async def reply_all(update: Update, messages: list[Message]) -> None:
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
   await update.effective_message.reply_text('아래 버튼으로 지금 후보를 볼 수 있습니다.', reply_markup=keyboard())
 
-def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capital: int | None = None):
+def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capital: int | None = None,
+                     count_open: Callable[[], set[str]] = fetch_open_codes):
   async def now(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if context.bot_data.get('busy'):
       await update.effective_message.reply_text(BUSY_TEXT)
@@ -50,7 +63,8 @@ def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capit
       result = await asyncio.to_thread(compute)  # 동기 함수를 봇이 멈추지 않게 따로 돌린다
       if result is not None:
         remember_sent(context.bot_data, result)  # ✏️ 가격 바꾸기가 알림 정보를 찾을 수 있게 기억한다
-      await reply_all(update, live_messages(result, capital))
+      can_order = await asyncio.to_thread(room_for_new, count_open) if result is not None else True
+      await reply_all(update, live_messages(result, capital, can_order))
     except Exception:
       await update.effective_message.reply_text('조회 중 오류가 났습니다. 잠시 후 다시 눌러 주세요.')
       raise
@@ -61,10 +75,11 @@ def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capit
 async def register_commands(app: Application) -> None:
   await app.bot.set_my_commands([('now', '지금 후보 보기'), ('start', '버튼 표시')])
 
-def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital: int | None = None) -> Application:
+def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital: int | None = None,
+              count_open: Callable[[], set[str]] = fetch_open_codes) -> Application:
   app = Application.builder().token(token).post_init(register_commands).build()
   mine = filters.Chat(chat_id=chat_id)  # 본인 chat_id가 아니면 반응하지 않는다
-  now = make_now_handler(compute, capital)
+  now = make_now_handler(compute, capital, count_open)
   app.add_handler(CommandHandler('start', start, filters=mine))
   app.add_handler(CommandHandler('now', now, filters=mine))
   app.add_handler(MessageHandler(mine & filters.Regex(f'^{re.escape(NOW_BUTTON)}$'), now))
