@@ -17,7 +17,10 @@ class Settings(BaseSettings):
   KIS_MOCK_APP_SECRET: str | None = None
   KIS_MOCK_ACCOUNT_NO: str | None = None  # 모의투자 계좌번호 '12345678-01'
 
-  TRADING_MODE: str = 'off'              # 'off'(기본, 주문을 내지 않는다) · 'mock'(모의투자 주문) · 'live'(실전 주문 허용). 실수로 주문이 나가지 않게 .env에서 직접 바꿔야 한다
+  TOSS_CLIENT_ID: str | None = None       # 토스증권 Open API client_id (아직 쓰는 코드 없음, 신청해 둔 키). .env에만 두고 로그에 찍지 않는다
+  TOSS_CLIENT_SECRET: str | None = None   # 토스증권 Open API client_secret. 허용 IP를 등록해야 호출된다
+
+  TRADING_MODE: str = 'off'             # 'off'(기본, 주문을 내지 않는다) · 'mock'(모의투자 주문) · 'live'(실전 주문 허용). 실수로 주문이 나가지 않게 .env에서 직접 바꿔야 한다
 
   @field_validator('TRADING_MODE', mode='before')
   @classmethod
@@ -28,7 +31,7 @@ class Settings(BaseSettings):
     return mode
 
   @field_validator('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'TOTAL_CAPITAL', 'DART_API_KEY', 'KIS_ACCOUNT_NO',
-                   'KIS_MOCK_APP_KEY', 'KIS_MOCK_APP_SECRET', 'KIS_MOCK_ACCOUNT_NO', mode='before')
+                   'KIS_MOCK_APP_KEY', 'KIS_MOCK_APP_SECRET', 'KIS_MOCK_ACCOUNT_NO', 'TOSS_CLIENT_ID', 'TOSS_CLIENT_SECRET', mode='before')
   @classmethod
   def blank_is_none(cls, value):
     # .env에 `TELEGRAM_CHAT_ID=`처럼 비워 둔 줄은 설정 안 함으로 본다

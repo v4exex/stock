@@ -17,7 +17,7 @@
 - 프론트 `frontend/` — React(Vite) · react-router · Bootstrap 5 · bootstrap-icons
   - 프론트 파일은 `src/routes/`에 둔다
   - 서버 요청은 `src/api.js`의 `api(path, options)` 한 곳에서 한다 — instagram과 같은 모양: `http://localhost:8000`을 앞에 붙여 `fetch`하고, 실패하면 `detail`을 오류로 던진다
-- 로그인은 없다
+- 로그인: 알림은 나만 봐야 해서 웹에 간단한 로그인(admin · guest)을 두기로 했다 `[사용자, 2026-12-14]`. 아직 구현 전이라 지금 코드에는 없고, 세부(권한 · 방식)는 구현할 때 정한다
 
 ## 데이터
 

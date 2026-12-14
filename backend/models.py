@@ -76,6 +76,21 @@ class Disclosure(Base):
   news_lrdv_code: Mapped[str | None] = mapped_column(String(4), comment='뉴스 대구분 코드 (거래소 공시에서 01 · 02 · 03 · 04 · 10을 확인했다)')
   dorg: Mapped[str | None] = mapped_column(String(40), comment='자료원 (거래소 공시)')
 
+class NewsTitle(Base):
+  # 종목별 뉴스 기사 제목. disclosures와 같은 KIS 종합 시황/공시(제목) news_title을 뉴스 제공 업체 코드를 비워 조회하고 공시(F · G)는 뺀 것이다
+  # 컬럼 이름 · 값은 API 응답 그대로. 본문은 없고 제목뿐이다. 한 기사에 종목이 여러 개 붙으면(iscd1~10) 조회한 종목마다 한 줄씩 생긴다
+  __tablename__ = 'news_titles'
+  __table_args__ = {'comment': '종목별 뉴스 기사 제목 (공시 제외). 테마 · 키워드 · 상승 이유 요약용. 기법과 상관없이 모두 함께 쓴다'}
+
+  cntt_usiq_srno: Mapped[str] = mapped_column(String(20), primary_key=True, comment='콘텐츠 사용자 일련번호 (기사 하나의 고유 번호)')
+  iscd1: Mapped[str] = mapped_column(String(12), primary_key=True, comment='종목코드 1 (조회한 종목)')
+  news_ofer_entp_code: Mapped[str] = mapped_column(String(2), comment='뉴스 제공 업체 코드 (2 한국경제 · 4 이데일리 · 5 머니투데이 · 6 연합뉴스 · 7 인포스탁 · 8 아시아경제 · 9 뉴스핌 · A 매일경제 · B 헤럴드경제 · C 파이낸셜 · D 이투데이 · V 조선경제i)')
+  data_dt: Mapped[date] = mapped_column(Date, comment='작성 일자')
+  data_tm: Mapped[str] = mapped_column(String(6), comment='작성 시간 (HHMMSS)')
+  hts_pbnt_titl_cntt: Mapped[str] = mapped_column(Text, comment='HTS 공시 제목 내용 (기사 제목)')
+  news_lrdv_code: Mapped[str | None] = mapped_column(String(4), comment='뉴스 대구분 코드 (H1 등)')
+  dorg: Mapped[str | None] = mapped_column(String(40), comment='자료원 (언론사 이름)')
+
 class RnEntry(Base):
   # RN존 1차 주문 기록: 1차 주문 한 건당 한 줄 (rn기법.md 12절). KIS가 모르는 정보(어느 선에서 샀는지 · 보유기간)와 낸 주문의 값을 남긴다
   # 컬럼 이름은 KIS 주문 요청 · 응답 이름 그대로(pdno · ord_dt · odno · ord_qty · ord_unpr). 이름이 없는 칸(account_type · as_of · rn_lower · rn_upper · zone_price · hold_days)만 우리 값이다
