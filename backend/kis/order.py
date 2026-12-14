@@ -1,5 +1,5 @@
 # KIS 주식주문(현금) 매수 · 정정취소 · 일별주문체결조회 (실전). 주문은 사용자가 버튼이나 명령으로 직접 시킨 것만 낸다
-# 사용: uv run python -m kis.order buy 종목코드 가격 수량 [--거래소 SOR|KRX|NXT]   (TRADING_MODE=live 일 때만, 1회 금액 상한 안에서)
+# 사용: uv run python -m kis.order buy 종목코드 가격 수량 [--거래소 KRX|SOR|NXT]   (TRADING_MODE=live 일 때만, 1회 금액 상한 안에서)
 #       uv run python -m kis.order list [종목코드]          오늘 주문 · 체결 내역 (KRX · NXT 모두)
 #       uv run python -m kis.order cancel 주문번호 [--거래소 ...]   미체결 주문 전량 취소 (주문한 거래소와 같게)
 # 응답 컬럼 이름은 API가 준 그대로(소문자). 숫자만 변환한다
@@ -22,8 +22,8 @@ CCLD_PATH = '/uapi/domestic-stock/v1/trading/inquire-daily-ccld'
 CCLD_TR_ID = 'TTTC0081R'     # 실전 3개월 이내 일별 주문체결조회. 모의는 VTTC0081R
 
 LIMIT_ORDER = '00'   # 주문구분: 지정가
-ORDER_EXCHANGES = ('SOR', 'KRX', 'NXT')   # SOR: 한투가 유리한 거래소를 골라 보냄(스마트 주문). 거래소 선택 없으면 SOR
-DEFAULT_EXCHANGE = 'SOR'
+ORDER_EXCHANGES = ('KRX', 'SOR', 'NXT')   # SOR: 한투가 유리한 거래소를 골라 보냄(스마트 주문). 종목에 따라 거절된다(APBK3009). 거래소 선택 없으면 KRX
+DEFAULT_EXCHANGE = 'KRX'   # 나중에 SOR로 바꾸려면 이 한 줄만 고친다
 LIST_EXCHANGE = 'ALL'   # 체결조회는 KRX · NXT 주문을 모두 본다
 
 ORDER_TEXT = ('ord_dt', 'odno', 'orgn_odno', 'pdno', 'prdt_name', 'ord_dvsn_name', 'sll_buy_dvsn_cd_name', 'cncl_yn', 'ord_orgno', 'ord_tmd')
@@ -44,12 +44,12 @@ def validate_exchange(exchange: str) -> str | None:
   return None if exchange in ORDER_EXCHANGES else f'거래소는 {" · ".join(ORDER_EXCHANGES)} 중 하나여야 합니다: {exchange}'
 
 def split_exchange(args: list[str]) -> tuple[list[str], str]:
-  # '--거래소 NXT'를 인자에서 떼어 (나머지 인자, 거래소)로 돌려준다. 없으면 기본 SOR
+  # '--거래소 NXT'를 인자에서 떼어 (나머지 인자, 거래소)로 돌려준다. 없으면 기본 DEFAULT_EXCHANGE
   if '--거래소' not in args:
     return args, DEFAULT_EXCHANGE
   i = args.index('--거래소')
   if i + 1 >= len(args):
-    raise SystemExit('--거래소 뒤에 SOR · KRX · NXT 중 하나를 적어 주세요')
+    raise SystemExit('--거래소 뒤에 KRX · SOR · NXT 중 하나를 적어 주세요')
   return args[:i] + args[i + 2:], args[i + 1].upper()
 
 def validate_buy(code: str, qty: int, price: int) -> str | None:
@@ -135,7 +135,7 @@ def run_cancel(account: Account, odno: str, exchange: str = DEFAULT_EXCHANGE) ->
     print(order_line(order))
 
 if __name__ == '__main__':
-  usage = '사용: kis.order buy 종목코드 가격 수량 | list [종목코드] | cancel 주문번호 (buy · cancel은 --거래소 SOR|KRX|NXT)'
+  usage = '사용: kis.order buy 종목코드 가격 수량 | list [종목코드] | cancel 주문번호 (buy · cancel은 --거래소 KRX|SOR|NXT)'
   cmd, *rest = sys.argv[1:] or ['']
   rest, exchange = split_exchange(rest)
   account = parse_account(settings.KIS_ACCOUNT_NO)

@@ -15,7 +15,7 @@ FILLED = {'ord_dt': '20261211', 'odno': '0000123', 'orgn_odno': '', 'pdno': '005
 def test_buy_body_is_uppercase_strings_with_limit_order():
   body = buy_body(ACCOUNT, '005930', 3, 1000)
   assert body['CANO'] == '12345678' and body['ACNT_PRDT_CD'] == '01' and body['PDNO'] == '005930'
-  assert body['ORD_DVSN'] == '00' and body['ORD_QTY'] == '3' and body['ORD_UNPR'] == '1000' and body['EXCG_ID_DVSN_CD'] == 'SOR'
+  assert body['ORD_DVSN'] == '00' and body['ORD_QTY'] == '3' and body['ORD_UNPR'] == '1000' and body['EXCG_ID_DVSN_CD'] == 'KRX'
   assert all(isinstance(v, str) for v in body.values())
 
 def test_place_buy_uses_real_buy_tr_id_and_lowercases_response():
@@ -76,7 +76,7 @@ def test_list_looks_at_all_exchanges():
   assert seen[0]['EXCG_ID_DVSN_CD'] == 'ALL'
 
 def test_split_exchange_takes_option_out_of_args():
-  assert split_exchange(['005930', '1000', '1']) == (['005930', '1000', '1'], 'SOR')
+  assert split_exchange(['005930', '1000', '1']) == (['005930', '1000', '1'], 'KRX')
   assert split_exchange(['005930', '--거래소', 'nxt', '1000', '1']) == (['005930', '1000', '1'], 'NXT')
 
 def test_validate_exchange_rejects_unknown_in_korean():
