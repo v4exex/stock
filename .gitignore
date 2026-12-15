@@ -270,3 +270,6 @@ vendor/
 
 backend/kis/.kis_mock_token.json
 backend/.kis_mock_token.json
+
+# DB 덤프 (이전 · 백업용, 올리지 않는다)
+backups/

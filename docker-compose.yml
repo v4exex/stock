@@ -1,0 +1,42 @@
+# 서버(미니PC)용: PostgreSQL + 텔레그램 봇. 개발 PC에서는 쓰지 않는다 (개발은 로컬 PostgreSQL + uv run)
+# 사용 (이 파일이 있는 폴더에서):
+#   1) .env.example을 .env로 복사하고 POSTGRES_PASSWORD를 적는다 (영문 · 숫자만 쓴다: 주소에 들어간다)
+#   2) docker compose up -d --build            켜기 (봇 · DB가 죽거나 서버가 다시 켜져도 자동으로 다시 뜬다)
+#   3) docker compose logs -f bot              봇 로그 보기 (나올 때는 Ctrl+C)
+#   4) docker compose ps                       상태 보기
+#   5) docker compose down                     끄기 (데이터는 pgdata 볼륨에 남는다. 절대 -v를 붙이지 않는다: 볼륨이 지워진다)
+# DB 복원 (처음 한 번): docker compose up -d db 후
+#   docker compose cp stock.dump db:/tmp/stock.dump
+#   docker compose exec db pg_restore -U stock -d stock --no-owner /tmp/stock.dump
+# 매일 수집 같은 명령은 봇 컨테이너 안에서: docker compose exec bot python -m collect.run_all
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: stock
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 적어 주세요}
+      POSTGRES_DB: stock
+      TZ: Asia/Seoul
+    volumes:
+      - pgdata:/var/lib/postgresql   # PostgreSQL 18 이미지는 여기에 연결한다 (17 이하는 /var/lib/postgresql/data)
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stock -d stock"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # 밖으로 포트를 열지 않는다. DB를 보려면: docker compose exec db psql -U stock -d stock
+
+  bot:
+    build: ./backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: ./backend/.env   # 한투 · 텔레그램 키, TRADING_MODE, TOTAL_CAPITAL 등
+    environment:
+      DB_URL: postgresql+psycopg://stock:${POSTGRES_PASSWORD}@db:5432/stock   # .env의 DB_URL(localhost)을 덮어쓴다
+      TZ: Asia/Seoul
+
+volumes:
+  pgdata:
