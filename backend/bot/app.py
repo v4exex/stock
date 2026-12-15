@@ -2,6 +2,7 @@
 #   /start            하단에 [📡 지금 후보 보기] 상시 버튼을 띄운다
 #   /now 또는 그 버튼  장중 현재가 기준 후보를 다시 계산해 종목별로 보낸다 (오늘 봉은 저장하지 않는다)
 # 켜 두는 동안 장중 1분마다: 보유가 3종목에 차면 체결되지 않은 새 종목의 매수 주문을 자동 취소하고 알린다 (bot.auto_cancel)
+# 평일 15:45(와 켤 때) 1차 주문의 체결을 확인해 기록하고 알린다 (bot.fill_watch · bot.fill_check)
 import asyncio
 import re
 from typing import Callable
@@ -10,6 +11,8 @@ from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from bot.auto_cancel import auto_cancel_loop, make_live_check
+from bot.fill_check import make_live_check as make_fill_check
+from bot.fill_watch import fill_check_loop
 from bot.open_positions import fetch_held_codes
 from bot.price import build_price_handlers, remember_sent
 from config import settings
@@ -77,23 +80,27 @@ def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capit
 async def register_commands(app: Application) -> None:
   await app.bot.set_my_commands([('now', '지금 후보 보기'), ('start', '버튼 표시')])
 
-def make_post_init(chat_id: int, auto_cancel_check: Callable[[], str | None] | None):
-  # 봇이 켜질 때 명령 목록을 등록하고, 자동 취소 확인(check)이 있으면 장중 반복 작업을 띄운다
+def make_post_init(chat_id: int, auto_cancel_check: Callable[[], str | None] | None, fill_check: Callable[[bool], str | None] | None = None):
+  # 봇이 켜질 때 명령 목록을 등록하고, 확인 함수가 있으면 반복 작업을 띄운다: 장중 자동 취소(1분), 마감 뒤 체결 확인(하루 한 번)
   async def post_init(app: Application) -> None:
     await register_commands(app)
+    send = lambda text: app.bot.send_message(chat_id=chat_id, text=text)
     if auto_cancel_check:
-      send = lambda text: app.bot.send_message(chat_id=chat_id, text=text)
       app.bot_data['auto_cancel_task'] = asyncio.create_task(auto_cancel_loop(send, auto_cancel_check))
+    if fill_check:
+      app.bot_data['fill_check_task'] = asyncio.create_task(fill_check_loop(send, fill_check))
   return post_init
 
-async def stop_auto_cancel(app: Application) -> None:
-  task = app.bot_data.get('auto_cancel_task')
-  if task:
-    task.cancel()
+async def stop_background_tasks(app: Application) -> None:
+  for name in ('auto_cancel_task', 'fill_check_task'):
+    task = app.bot_data.get(name)
+    if task:
+      task.cancel()
 
 def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital: int | None = None,
-              count_held: Callable[[], set[str]] = fetch_held_codes, auto_cancel_check: Callable[[], str | None] | None = None) -> Application:
-  app = Application.builder().token(token).post_init(make_post_init(chat_id, auto_cancel_check)).post_shutdown(stop_auto_cancel).build()
+              count_held: Callable[[], set[str]] = fetch_held_codes, auto_cancel_check: Callable[[], str | None] | None = None,
+              fill_check: Callable[[bool], str | None] | None = None) -> Application:
+  app = Application.builder().token(token).post_init(make_post_init(chat_id, auto_cancel_check, fill_check)).post_shutdown(stop_background_tasks).build()
   mine = filters.Chat(chat_id=chat_id)  # 본인 chat_id가 아니면 반응하지 않는다
   now = make_now_handler(compute, capital, count_held)
   app.add_handler(CommandHandler('start', start, filters=mine))
@@ -108,5 +115,7 @@ if __name__ == '__main__':
     raise SystemExit('.env에 TELEGRAM_BOT_TOKEN과 TELEGRAM_CHAT_ID가 필요합니다')
   print('봇을 시작합니다. 끄려면 Ctrl+C')
   # 주문이 켜져 있을 때(live · mock)만 자동 취소를 돌린다. off면 우리가 낸 주문이 없다
-  check = make_live_check() if settings.TRADING_MODE in ('live', 'mock') else None
-  build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL, auto_cancel_check=check).run_polling()
+  ordering = settings.TRADING_MODE in ('live', 'mock')
+  build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL,
+            auto_cancel_check=make_live_check() if ordering else None,
+            fill_check=make_fill_check(settings.TRADING_MODE) if ordering else None).run_polling()
