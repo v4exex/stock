@@ -46,3 +46,16 @@ def test_rn_entry_table_structure():
   assert [c.name for c in table.primary_key.columns] == ['ord_dt', 'odno']
   assert {c.name for c in table.columns} == {'ord_dt', 'odno', 'pdno', 'account_type', 'as_of', 'rn_lower', 'rn_upper', 'zone_price', 'hold_days', 'ord_qty', 'ord_unpr', 'tot_ccld_qty', 'tot_ccld_amt', 'filled_dt'}
   assert table.comment and all(c.comment for c in table.columns)
+
+def test_rn_second_order_table_structure():
+  from models import RnSecondOrder
+  table = RnSecondOrder.__table__
+  assert [c.name for c in table.primary_key.columns] == ['ord_dt', 'odno', 'drop_pct']
+  assert {c.name for c in table.columns} == {'ord_dt', 'odno', 'drop_pct', 'ord_rsvn_qty', 'ord_rsvn_unpr', 'rsvn_end_dt', 'rsvn_ord_rcit_dt', 'rsvn_ord_seq', 'tot_ccld_qty', 'tot_ccld_amt', 'cncl_ord_dt'}
+  assert {fk.target_fullname for fk in table.foreign_keys} == {'rn_entries.ord_dt', 'rn_entries.odno'}
+  assert table.comment and all(c.comment for c in table.columns)
+
+def test_rn_second_order_unknown_result_is_storable():
+  # 접수 응답을 못 받은 예약(순번 없음)도 남길 수 있어야 다시 보내지 않는다
+  from models import RnSecondOrder
+  assert {c.name for c in RnSecondOrder.__table__.columns if c.nullable} == {'rsvn_ord_seq', 'tot_ccld_qty', 'tot_ccld_amt', 'cncl_ord_dt'}

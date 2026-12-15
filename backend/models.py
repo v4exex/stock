@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Date, Integer, Numeric, String, Text
+from sqlalchemy import BigInteger, Date, ForeignKeyConstraint, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -112,3 +112,25 @@ class RnEntry(Base):
   tot_ccld_qty: Mapped[int | None] = mapped_column(BigInteger, comment='총 체결 수량 (주). KIS 일별주문체결조회 응답 TOT_CCLD_QTY. 체결 확인 때 채운다. 2차 금액의 기준')
   tot_ccld_amt: Mapped[int | None] = mapped_column(BigInteger, comment='총 체결 금액 (원). KIS 일별주문체결조회 응답 TOT_CCLD_AMT. 체결 확인 때 채운다. 2차 금액 = 이 값 × 2')
   filled_dt: Mapped[date | None] = mapped_column(Date, comment='1차 체결일 (우리 값). 비어 있으면 체결 전이거나 아직 확인하지 못함. 보유 만기(체결일 + hold_days) · 2차 허용 기간(체결일 + 보유일/2)의 기준')
+
+class RnSecondOrder(Base):
+  # RN존 2차 기간예약주문 기록: 예약 한 건당 한 줄, 1차 한 건에 최대 세 줄(-17 · -20 · -23%) (rn기법.md 12절)
+  # 보내기 직전에 먼저 저장한다. 기본키가 같은 예약을 두 번 보내는 일을 막는다. rsvn_ord_seq가 비어 있으면 접수됐는지 모르는 것이라 다시 보내지 않는다
+  # 컬럼 이름은 KIS 예약주문 요청 · 응답 이름 그대로. drop_pct만 우리 값이고, ord_dt · odno는 2차가 아니라 1차 주문을 가리킨다
+  __tablename__ = 'rn_second_orders'
+  __table_args__ = (
+    ForeignKeyConstraint(['ord_dt', 'odno'], ['rn_entries.ord_dt', 'rn_entries.odno'], name='fk_rn_second_orders_entry'),
+    {'comment': 'RN존 2차 기간예약주문 기록 (예약 한 건당 한 줄, 1차 한 건에 최대 세 줄). 중복 예약 방지 · 체결 알림 · 전량 매도 시 예약 취소용'},
+  )
+
+  ord_dt: Mapped[date] = mapped_column(Date, primary_key=True, comment='1차 주문의 주문 일자 (rn_entries.ord_dt)')
+  odno: Mapped[str] = mapped_column(String(10), primary_key=True, comment='1차 주문의 주문 번호 (rn_entries.odno)')
+  drop_pct: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False, comment='zone_price 대비 하락률 (%, 우리 값). 17 · 20 · 23 중 하나')
+  ord_rsvn_qty: Mapped[int] = mapped_column(BigInteger, comment='주문 예약 수량 (주). KIS 예약주문조회 응답 ORD_RSVN_QTY')
+  ord_rsvn_unpr: Mapped[int] = mapped_column(BigInteger, comment='주문 예약 단가 (원). KIS 예약주문조회 응답 ORD_RSVN_UNPR. zone_price에서 drop_pct만큼 내린 지정가(호가 내림)')
+  rsvn_end_dt: Mapped[date] = mapped_column(Date, comment='예약 종료 일자. KIS 예약주문조회 응답 RSVN_END_DT. 1차 체결일 + 보유일/2')
+  rsvn_ord_rcit_dt: Mapped[date] = mapped_column(Date, comment='예약 주문 접수 일자. KIS 예약주문조회 응답 RSVN_ORD_RCIT_DT')
+  rsvn_ord_seq: Mapped[str | None] = mapped_column(String(10), comment='예약 주문 순번. KIS 예약주문 응답 RSVN_ORD_SEQ. 조회 · 취소에 쓴다. 비어 있으면 접수됐는지 모르는 예약 (다시 보내지 않는다)')
+  tot_ccld_qty: Mapped[int | None] = mapped_column(BigInteger, comment='알림을 보낸 누적 체결 수량 (주). KIS 응답 TOT_CCLD_QTY. 이 값보다 늘었을 때만 새로 알린다')
+  tot_ccld_amt: Mapped[int | None] = mapped_column(BigInteger, comment='알림을 보낸 누적 체결 금액 (원). KIS 응답 TOT_CCLD_AMT')
+  cncl_ord_dt: Mapped[date | None] = mapped_column(Date, comment='취소 주문 일자. KIS 예약주문조회 응답 CNCL_ORD_DT. 비어 있으면 취소하지 않음')
