@@ -44,5 +44,5 @@ def test_rn_entry_table_structure():
   from models import RnEntry
   table = RnEntry.__table__
   assert [c.name for c in table.primary_key.columns] == ['ord_dt', 'odno']
-  assert {c.name for c in table.columns} == {'ord_dt', 'odno', 'pdno', 'account_type', 'as_of', 'rn_lower', 'rn_upper', 'zone_price', 'hold_days', 'ord_qty', 'ord_unpr'}
+  assert {c.name for c in table.columns} == {'ord_dt', 'odno', 'pdno', 'account_type', 'as_of', 'rn_lower', 'rn_upper', 'zone_price', 'hold_days', 'ord_qty', 'ord_unpr', 'filled_dt'}
   assert table.comment and all(c.comment for c in table.columns)

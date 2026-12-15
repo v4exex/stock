@@ -18,7 +18,7 @@ def entry_row(*, order: dict, ord_dt: date, code: str, as_of: date, candidate: C
   return {
     'ord_dt': ord_dt, 'odno': order['odno'], 'pdno': code, 'account_type': account_type(trading_mode), 'as_of': as_of,
     'rn_lower': candidate.lower, 'rn_upper': candidate.upper, 'zone_price': candidate.zone_price, 'hold_days': hold_days,
-    'ord_qty': qty, 'ord_unpr': price,
+    'ord_qty': qty, 'ord_unpr': price, 'filled_dt': None,   # 체결일은 마감 뒤 체결 확인 때 채운다
   }
 
 def placed_keys(entries: Iterable[tuple[str, date]]) -> set[tuple[str, date, str]]:

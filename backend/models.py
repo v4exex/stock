@@ -93,7 +93,7 @@ class NewsTitle(Base):
 
 class RnEntry(Base):
   # RN존 1차 주문 기록: 1차 주문 한 건당 한 줄 (rn기법.md 12절). KIS가 모르는 정보(어느 선에서 샀는지 · 보유기간)와 낸 주문의 값을 남긴다
-  # 컬럼 이름은 KIS 주문 요청 · 응답 이름 그대로(pdno · ord_dt · odno · ord_qty · ord_unpr). 이름이 없는 칸(account_type · as_of · rn_lower · rn_upper · zone_price · hold_days)만 우리 값이다
+  # 컬럼 이름은 KIS 주문 요청 · 응답 이름 그대로(pdno · ord_dt · odno · ord_qty · ord_unpr). 이름이 없는 칸(account_type · as_of · rn_lower · rn_upper · zone_price · hold_days · filled_dt)만 우리 값이다
   # 보유수량 · 체결가는 적지 않는다: 계좌 값은 KIS 조회(잔고조회 · 일별주문체결조회)를 기준으로 한다
   __tablename__ = 'rn_entries'
   __table_args__ = {'comment': 'RN존 1차 주문 기록 (1차 주문 한 건당 한 줄). 2차 안내 · 만기 알림 · 중복 주문 방지 · 이미 진입한 종목 제외용'}
@@ -109,3 +109,4 @@ class RnEntry(Base):
   hold_days: Mapped[int] = mapped_column(Integer, comment='1차 주문 때 고른 보유기간 (달력일, 60 또는 90)')
   ord_qty: Mapped[int] = mapped_column(BigInteger, comment='주문 수량 (주). KIS 요청 ORD_QTY')
   ord_unpr: Mapped[int] = mapped_column(BigInteger, comment='주문 단가 (원). KIS 요청 ORD_UNPR. 지정가')
+  filled_dt: Mapped[date | None] = mapped_column(Date, comment='1차 체결일 (우리 값). 비어 있으면 체결 전이거나 아직 확인하지 못함. 보유 만기(체결일 + hold_days) · 2차 허용 기간(체결일 + 보유일/2)의 기준')
