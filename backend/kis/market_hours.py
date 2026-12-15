@@ -14,3 +14,10 @@ def last_closed_date(now: datetime) -> date:
 
 def confirmed_rows(rows: list[dict], cutoff: date) -> list[dict]:
   return [r for r in rows if r['stck_bsop_date'] <= cutoff]
+
+MARKET_OPEN = time(9, 0)
+
+def is_market_open(now: datetime) -> bool:
+  # 정규장(평일 09:00~15:30)인가. 공휴일은 알 수 없어 평일이면 연다 (공휴일에는 조회해도 주문이 없을 뿐이다)
+  local = now.astimezone(KST)
+  return local.weekday() < 5 and MARKET_OPEN <= local.time() < MARKET_CLOSE

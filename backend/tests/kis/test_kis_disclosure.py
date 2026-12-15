@@ -16,6 +16,9 @@ def test_to_row_keeps_api_names_and_converts_date():
 def test_blank_optional_fields_become_none():
   assert to_row('005930', {**ITEM, 'news_lrdv_code': '', 'dorg': ''})['dorg'] is None
 
+def test_parse_rows_drops_rows_with_broken_date():
+  assert len(parse_rows('034020', [ITEM, {**ITEM, 'data_dt': '60;20230'}])) == 1
+
 def test_parse_rows_drops_rows_without_serial_or_date():
   assert len(parse_rows('005930', [ITEM, {'cntt_usiq_srno': '', 'data_dt': '20240101'}, {}])) == 1
 

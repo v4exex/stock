@@ -21,7 +21,7 @@ def second_buy_amount(capital: int) -> int:
   return first_buy_amount(capital) * SECOND_BUY_MULTIPLIER
 
 def has_room(open_positions: int) -> bool:
-  # 보유 + 미체결 종목 수가 MAX_POSITIONS(3) 미만이어야 새 1차 주문을 낼 수 있다
+  # 보유 종목 수가 MAX_POSITIONS(3) 미만이어야 새 1차 주문을 낼 수 있다 (미체결은 세지 않는다)
   return open_positions < MAX_POSITIONS
 
 def plan_order(price: int, target_amount: int, cash: int | None = None) -> OrderPlan:
@@ -37,7 +37,7 @@ def plan_order(price: int, target_amount: int, cash: int | None = None) -> Order
 def plan_first_order(capital: int, zone_price: int, open_positions: int, cash: int | None = None) -> OrderPlan:
   # 1차: zone_price에 원금의 1/9. 3종목이 차 있으면 새 1차 주문은 건너뛴다
   if not has_room(open_positions):
-    return OrderPlan(zone_price, 0, 0, f'보유·미체결이 이미 {MAX_POSITIONS}종목이라 새 종목은 주문하지 않습니다')
+    return OrderPlan(zone_price, 0, 0, f'보유가 이미 {MAX_POSITIONS}종목이라 새 종목은 주문하지 않습니다')
   return plan_order(zone_price, first_buy_amount(capital), cash)
 
 def plan_second_order(capital: int, zone_price: int, cash: int | None = None, price: int | None = None) -> OrderPlan:

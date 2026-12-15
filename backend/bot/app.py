@@ -1,6 +1,7 @@
 # 텔레그램 봇 (본인 chat_id에만 반응). 사용: uv run python -m bot.app  (켜 두는 동안만 버튼이 동작한다, 끄려면 Ctrl+C)
 #   /start            하단에 [📡 지금 후보 보기] 상시 버튼을 띄운다
 #   /now 또는 그 버튼  장중 현재가 기준 후보를 다시 계산해 종목별로 보낸다 (오늘 봉은 저장하지 않는다)
+# 켜 두는 동안 장중 1분마다: 보유가 3종목에 차면 체결되지 않은 새 종목의 매수 주문을 자동 취소하고 알린다 (bot.auto_cancel)
 import asyncio
 import re
 from typing import Callable
@@ -8,7 +9,8 @@ from typing import Callable
 from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
-from bot.open_positions import fetch_open_codes
+from bot.auto_cancel import auto_cancel_loop, make_live_check
+from bot.open_positions import fetch_held_codes
 from bot.price import build_price_handlers, remember_sent
 from config import settings
 from rn.config import MAX_POSITIONS
@@ -20,16 +22,16 @@ from bot.messages import Message, build_messages
 NOW_BUTTON = '📡 지금 후보 보기'
 WAIT_TEXT = '장중 현재가를 조회합니다. 약 2분 걸립니다…'
 BUSY_TEXT = '이미 조회 중입니다. 끝나면 결과가 옵니다.'
-FULL_TEXT = f'보유·미체결이 이미 {MAX_POSITIONS}종목이라 새 주문 버튼은 없습니다'
+FULL_TEXT = f'보유가 이미 {MAX_POSITIONS}종목이라 새 주문 버튼은 없습니다'
 NO_DATA_TEXT ='오늘 장중 데이터가 없습니다 (휴장이거나 장 시작 전)'
 
 def keyboard() -> ReplyKeyboardMarkup:
   return ReplyKeyboardMarkup([[NOW_BUTTON]], resize_keyboard=True, is_persistent=True)
 
-def room_for_new(count_open: Callable[[], set[str]]) -> bool:
+def room_for_new(count_held: Callable[[], set[str]]) -> bool:
   # 새 1차 주문 자리가 있는가. 조회에 실패하면 버튼은 남긴다 (누르는 순간 주문 쪽에서 다시 확인해 막는다)
   try:
-    return has_room(len(count_open()))
+    return has_room(len(count_held()))
   except Exception:
     return True
 
@@ -52,7 +54,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
   await update.effective_message.reply_text('아래 버튼으로 지금 후보를 볼 수 있습니다.', reply_markup=keyboard())
 
 def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capital: int | None = None,
-                     count_open: Callable[[], set[str]] = fetch_open_codes):
+                     count_held: Callable[[], set[str]] = fetch_held_codes):
   async def now(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if context.bot_data.get('busy'):
       await update.effective_message.reply_text(BUSY_TEXT)
@@ -63,7 +65,7 @@ def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capit
       result = await asyncio.to_thread(compute)  # 동기 함수를 봇이 멈추지 않게 따로 돌린다
       if result is not None:
         remember_sent(context.bot_data, result)  # ✏️ 가격 바꾸기가 알림 정보를 찾을 수 있게 기억한다
-      can_order = await asyncio.to_thread(room_for_new, count_open) if result is not None else True
+      can_order = await asyncio.to_thread(room_for_new, count_held) if result is not None else True
       await reply_all(update, live_messages(result, capital, can_order))
     except Exception:
       await update.effective_message.reply_text('조회 중 오류가 났습니다. 잠시 후 다시 눌러 주세요.')
@@ -75,11 +77,25 @@ def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capit
 async def register_commands(app: Application) -> None:
   await app.bot.set_my_commands([('now', '지금 후보 보기'), ('start', '버튼 표시')])
 
+def make_post_init(chat_id: int, auto_cancel_check: Callable[[], str | None] | None):
+  # 봇이 켜질 때 명령 목록을 등록하고, 자동 취소 확인(check)이 있으면 장중 반복 작업을 띄운다
+  async def post_init(app: Application) -> None:
+    await register_commands(app)
+    if auto_cancel_check:
+      send = lambda text: app.bot.send_message(chat_id=chat_id, text=text)
+      app.bot_data['auto_cancel_task'] = asyncio.create_task(auto_cancel_loop(send, auto_cancel_check))
+  return post_init
+
+async def stop_auto_cancel(app: Application) -> None:
+  task = app.bot_data.get('auto_cancel_task')
+  if task:
+    task.cancel()
+
 def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital: int | None = None,
-              count_open: Callable[[], set[str]] = fetch_open_codes) -> Application:
-  app = Application.builder().token(token).post_init(register_commands).build()
+              count_held: Callable[[], set[str]] = fetch_held_codes, auto_cancel_check: Callable[[], str | None] | None = None) -> Application:
+  app = Application.builder().token(token).post_init(make_post_init(chat_id, auto_cancel_check)).post_shutdown(stop_auto_cancel).build()
   mine = filters.Chat(chat_id=chat_id)  # 본인 chat_id가 아니면 반응하지 않는다
-  now = make_now_handler(compute, capital, count_open)
+  now = make_now_handler(compute, capital, count_held)
   app.add_handler(CommandHandler('start', start, filters=mine))
   app.add_handler(CommandHandler('now', now, filters=mine))
   app.add_handler(MessageHandler(mine & filters.Regex(f'^{re.escape(NOW_BUTTON)}$'), now))
@@ -91,4 +107,6 @@ if __name__ == '__main__':
   if not (settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_CHAT_ID):
     raise SystemExit('.env에 TELEGRAM_BOT_TOKEN과 TELEGRAM_CHAT_ID가 필요합니다')
   print('봇을 시작합니다. 끄려면 Ctrl+C')
-  build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL).run_polling()
+  # 주문이 켜져 있을 때(live · mock)만 자동 취소를 돌린다. off면 우리가 낸 주문이 없다
+  check = make_live_check() if settings.TRADING_MODE in ('live', 'mock') else None
+  build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL, auto_cancel_check=check).run_polling()

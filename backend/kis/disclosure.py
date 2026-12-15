@@ -18,9 +18,18 @@ def to_row(code: str, item: dict) -> dict:
   row.update({'iscd1': code, 'data_dt': datetime.strptime(item['data_dt'], '%Y%m%d').date()})
   return row
 
+def is_valid_date(text: str) -> bool:
+  # API가 가끔 깨진 날짜를 준다 (두산에너빌리티 뉴스에서 '60;20230'을 확인했다)
+  try:
+    datetime.strptime(text, '%Y%m%d')
+    return True
+  except ValueError:
+    return False
+
 def parse_rows(code: str, output: list[dict]) -> list[dict]:
-  # 일련번호 · 날짜 · 제목 중 하나라도 비면 버린다 (코스닥 공시에 제목이 빈 건이 있고, 제목이 없으면 악재 판정을 못 한다)
-  return [to_row(code, item) for item in output if item.get('cntt_usiq_srno') and item.get('data_dt') and item.get('hts_pbnt_titl_cntt')]
+  # 일련번호 · 제목이 비거나 날짜가 비었거나 깨졌으면 버린다 (코스닥 공시에 제목이 빈 건이 있고, 제목이 없으면 악재 판정을 못 한다)
+  return [to_row(code, item) for item in output
+          if item.get('cntt_usiq_srno') and item.get('hts_pbnt_titl_cntt') and is_valid_date(item.get('data_dt') or '')]
 
 def fetch_page(code: str, day: date | None = None, time: str = '', entp: str = 'F') -> list[dict]:
   # day 이하(그날은 time 이전)의 공시를 최신순으로 최대 40건. day가 None이면 가장 최근부터

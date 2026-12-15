@@ -88,7 +88,7 @@ class NewsTitle(Base):
   data_dt: Mapped[date] = mapped_column(Date, comment='작성 일자')
   data_tm: Mapped[str] = mapped_column(String(6), comment='작성 시간 (HHMMSS)')
   hts_pbnt_titl_cntt: Mapped[str] = mapped_column(Text, comment='HTS 공시 제목 내용 (기사 제목)')
-  news_lrdv_code: Mapped[str | None] = mapped_column(String(4), comment='뉴스 대구분 코드 (H1 등)')
+  news_lrdv_code: Mapped[str | None] = mapped_column(String(8), comment='뉴스 대구분 코드 (H1 등)')
   dorg: Mapped[str | None] = mapped_column(String(40), comment='자료원 (언론사 이름)')
 
 class RnEntry(Base):

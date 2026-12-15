@@ -28,11 +28,11 @@ class FakeMessage:
   def __init__(self): self.sent = []
   async def reply_text(self, text, reply_markup=None): self.sent.append(text)
 
-def run_handler(compute, bot_data=None, count_open=lambda: set()):
+def run_handler(compute, bot_data=None, count_held=lambda: set()):
   message = FakeMessage()
   update = SimpleNamespace(effective_message=message)
   context = SimpleNamespace(bot_data={} if bot_data is None else bot_data)
-  asyncio.run(make_now_handler(compute, count_open=count_open)(update, context))
+  asyncio.run(make_now_handler(compute, count_held=count_held)(update, context))
   return message.sent, context.bot_data
 
 def test_now_handler_sends_wait_then_results_and_releases_lock():
@@ -49,7 +49,7 @@ def test_live_messages_drop_order_button_and_say_why_when_full():
   full = live_messages(result, can_order=False)
   assert '✅ 주문' not in buttons(full) and '✏️ 가격 바꾸기' in buttons(full) and FULL_TEXT in full[0].text
 
-def test_room_for_new_counts_open_codes_and_keeps_button_when_lookup_fails():
+def test_room_for_new_counts_held_codes_and_keeps_button_when_lookup_fails():
   assert room_for_new(lambda: {'111111', '222222'}) is True
   assert room_for_new(lambda: {'111111', '222222', '333333'}) is False
   def broken(): raise RuntimeError('한투 오류')
@@ -57,7 +57,7 @@ def test_room_for_new_counts_open_codes_and_keeps_button_when_lookup_fails():
 
 def test_now_handler_hides_order_button_when_three_positions_are_open():
   full = {'111111', '222222', '333333'}
-  sent, _ = run_handler(lambda: Screened(DAY, [], [found()]), count_open=lambda: full)
+  sent, _ = run_handler(lambda: Screened(DAY, [], [found()]), count_held=lambda: full)
   assert FULL_TEXT in sent[1]
 
 def test_now_handler_refuses_while_busy():

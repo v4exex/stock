@@ -12,14 +12,14 @@ FOUND = {'code': '251270', 'name': '넷마블', 'candidate': Candidate(30000, 50
 KIS = SimpleNamespace(label='모의투자', account_no='12345678-01', post=lambda *a: {})
 
 class Calls:
-  def __init__(self, place_error=None, save_error=None, placed=(), open_codes=(), open_error=None):
+  def __init__(self, place_error=None, save_error=None, placed=(), held_codes=(), open_error=None):
     self.place_error, self.save_error, self.placed = place_error, save_error, set(placed)
-    self.open_codes, self.open_error = set(open_codes), open_error
+    self.held_codes, self.open_error = set(held_codes), open_error
     self.placed_calls, self.saved = [], []
-  def count_open(self):
+  def count_held(self):
     if self.open_error:
       raise self.open_error
-    return self.open_codes
+    return self.held_codes
   def place(self, account, code, qty, price, post):
     self.placed_calls.append((account.cano, code, qty, price))
     if self.place_error:
@@ -32,15 +32,15 @@ class Calls:
 
 def order(calls, *, price=31200, qty=64, mode='mock', capital=CAPITAL, as_of=DAY, kis=KIS):
   return first_order(FOUND, as_of, price, qty, mode=mode, capital=capital, today=DAY, kis=kis,
-                     load_placed=lambda: calls.placed, save=calls.save, count_open=calls.count_open, place=calls.place)
+                     load_placed=lambda: calls.placed, save=calls.save, count_held=calls.count_held, place=calls.place)
 
 def test_three_open_positions_refuse_a_new_order():
-  calls = Calls(open_codes={'111111', '222222', '333333'})
+  calls = Calls(held_codes={'111111', '222222', '333333'})
   text = order(calls)
   assert text.startswith('주문하지 않았습니다') and '이미 3종목' in text and calls.placed_calls == [] and calls.saved == []
 
 def test_two_open_positions_still_allow_an_order():
-  calls = Calls(open_codes={'111111', '222222'})
+  calls = Calls(held_codes={'111111', '222222'})
   assert '접수되었습니다' in order(calls)
 
 def test_unknown_open_positions_refuse_instead_of_guessing():

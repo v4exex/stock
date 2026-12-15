@@ -7,8 +7,8 @@ from kis.news import ALL_PROVIDERS, fetch_news, news_fetcher, only_news
 def row(srno: str, entp: str, day: date = date(2026, 12, 14)) -> dict:
   return {'cntt_usiq_srno': srno, 'news_ofer_entp_code': entp, 'iscd1': 'X', 'data_dt': day, 'data_tm': '090000'}
 
-def test_only_news_drops_exchange_and_kosdaq_disclosures():
-  rows = [row('1', '4'), row('2', 'F'), row('3', 'G'), row('4', 'A'), row('5', '2')]
+def test_only_news_drops_all_disclosure_codes():
+  rows = [row('1', '4'), row('2', 'F'), row('3', 'G'), row('4', 'A'), row('5', '2'), row('6', 'I'), row('7', 'N'), row('8', 'H')]
   assert [r['cntt_usiq_srno'] for r in only_news(rows)] == ['1', '4', '5']
 
 def test_news_fetcher_leaves_provider_code_blank(monkeypatch):
