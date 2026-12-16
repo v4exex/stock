@@ -22,6 +22,11 @@ def load_unfilled_entries(session: Session, since: date) -> list[dict]:
   query = select(*cols).where(RnEntry.filled_dt.is_(None), RnEntry.ord_dt >= since).order_by(RnEntry.ord_dt, RnEntry.odno)
   return [dict(zip(('ord_dt', 'odno', 'pdno', 'account_type', 'ord_qty', 'ord_unpr'), row)) for row in session.execute(query).all()]
 
+def load_filled_entries(session: Session, account_type: str) -> list[dict]:
+  # 그 계좌(live · paper)의 체결된 1차 기록 전부. 보유 만기 계산용
+  query = select(RnEntry.pdno, RnEntry.filled_dt, RnEntry.hold_days).where(RnEntry.account_type == account_type, RnEntry.filled_dt.is_not(None))
+  return [dict(row) for row in session.execute(query).mappings()]
+
 def mark_filled(session: Session, entry: dict) -> None:
   # entry: 체결로 확인한 기록 (ord_dt · odno · tot_ccld_qty · tot_ccld_amt). 1차는 당일 주문이라 체결일 = 주문일이다
   session.execute(update(RnEntry).where(RnEntry.ord_dt == entry['ord_dt'], RnEntry.odno == entry['odno']).values(

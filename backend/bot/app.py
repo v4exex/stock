@@ -4,6 +4,7 @@
 # 켜 두는 동안 장중 1분마다: 보유가 3종목에 차면 체결되지 않은 새 종목의 매수 주문을 자동 취소하고 알린다 (bot.auto_cancel)
 # 평일 15:45(와 켤 때) 1차 주문의 체결을 확인해 기록하고 알린다 (bot.fill_watch · bot.fill_check)
 # 실전이면 평일 16:00(와 켤 때) 전부 판 종목의 2차 예약을 취소하고(bot.second_cancel), 체결된 종목의 2차 예약을 버튼 없이 걸고 알린다 (bot.second_order)
+# 평일 08:40 만기가 된 보유 종목을 알린다 (bot.expiry_alert)
 import asyncio
 import re
 from typing import Callable
@@ -12,13 +13,15 @@ from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from bot.auto_cancel import auto_cancel_loop, make_live_check
+from bot.expiry_alert import EXPIRY_AT, make_expiry_check
 from bot.fill_check import make_live_check as make_fill_check
-from bot.fill_watch import fill_check_loop, in_order
+from bot.fill_watch import daily_loop, fill_check_loop, in_order
 from bot.open_positions import fetch_held_codes
 from bot.second_cancel import live_cancel_check
 from bot.second_order import live_second_check
 from bot.price import build_price_handlers, remember_sent
 from config import settings
+from kis.market_hours import now_kst
 from rn.config import MAX_POSITIONS
 from rn.order_plan import has_room
 from screening.service import Screened, screen_live
@@ -84,8 +87,8 @@ async def register_commands(app: Application) -> None:
   await app.bot.set_my_commands([('now', '지금 후보 보기'), ('start', '버튼 표시')])
 
 def make_post_init(chat_id: int, auto_cancel_check: Callable[[], str | None] | None, fill_check: Callable[[bool], str | None] | None = None,
-                   second_check: Callable[[bool], str | None] | None = None):
-  # 봇이 켜질 때 명령 목록을 등록하고, 확인 함수가 있으면 반복 작업을 띄운다: 장중 자동 취소(1분), 마감 뒤 체결 확인 · 2차 예약(하루 한 번)
+                   second_check: Callable[[bool], str | None] | None = None, expiry_check: Callable[[bool], str | None] | None = None):
+  # 봇이 켜질 때 명령 목록을 등록하고, 확인 함수가 있으면 반복 작업을 띄운다: 장중 자동 취소(1분), 마감 뒤 체결 확인 · 2차 예약(하루 한 번), 아침 만기 알림(하루 한 번)
   async def post_init(app: Application) -> None:
     await register_commands(app)
     send = lambda text: app.bot.send_message(chat_id=chat_id, text=text)
@@ -93,18 +96,21 @@ def make_post_init(chat_id: int, auto_cancel_check: Callable[[], str | None] | N
       app.bot_data['auto_cancel_task'] = asyncio.create_task(auto_cancel_loop(send, auto_cancel_check))
     if fill_check:
       app.bot_data['fill_check_task'] = asyncio.create_task(fill_check_loop(send, fill_check, second_check=second_check))
+    if expiry_check:
+      app.bot_data['expiry_task'] = asyncio.create_task(daily_loop(send, expiry_check, EXPIRY_AT, now_kst, asyncio.sleep))
   return post_init
 
 async def stop_background_tasks(app: Application) -> None:
-  for name in ('auto_cancel_task', 'fill_check_task'):
+  for name in ('auto_cancel_task', 'fill_check_task', 'expiry_task'):
     task = app.bot_data.get(name)
     if task:
       task.cancel()
 
 def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital: int | None = None,
               count_held: Callable[[], set[str]] = fetch_held_codes, auto_cancel_check: Callable[[], str | None] | None = None,
-              fill_check: Callable[[bool], str | None] | None = None, second_check: Callable[[bool], str | None] | None = None) -> Application:
-  post_init = make_post_init(chat_id, auto_cancel_check, fill_check, second_check)
+              fill_check: Callable[[bool], str | None] | None = None, second_check: Callable[[bool], str | None] | None = None,
+              expiry_check: Callable[[bool], str | None] | None = None) -> Application:
+  post_init = make_post_init(chat_id, auto_cancel_check, fill_check, second_check, expiry_check)
   app = Application.builder().token(token).post_init(post_init).post_shutdown(stop_background_tasks).build()
   mine = filters.Chat(chat_id=chat_id)  # 본인 chat_id가 아니면 반응하지 않는다
   now = make_now_handler(compute, capital, count_held)
@@ -124,4 +130,5 @@ if __name__ == '__main__':
   build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL,
             auto_cancel_check=make_live_check() if ordering else None,
             fill_check=make_fill_check(settings.TRADING_MODE) if ordering else None,
-            second_check=in_order(live_cancel_check, live_second_check) if settings.TRADING_MODE == 'live' else None).run_polling()
+            second_check=in_order(live_cancel_check, live_second_check) if settings.TRADING_MODE == 'live' else None,
+            expiry_check=make_expiry_check(settings.TRADING_MODE) if ordering else None).run_polling()
