@@ -1,0 +1,5 @@
+# 서버 cron 일정 (서버 시간대 Asia/Seoul). 등록: mkdir -p ~/logs && crontab ~/stock/server/crontab
+# 수집: 평일 16:30 (수급 API는 15:40부터, 봇의 2차 예약 16:00과 겹치지 않게)
+30 16 * * 1-5 bash $HOME/stock/server/daily_collect.sh >> $HOME/logs/collect.log 2>&1
+# 백업: 매일 05:00
+0 5 * * * bash $HOME/stock/server/backup_db.sh >> $HOME/logs/backup.log 2>&1

@@ -1,0 +1,114 @@
+# 1차 후보 자동 알림 (rn기법.md 12절). 평일 08:40은 확정 일봉 기준, 10 · 12 · 14시는 장중 현재가 기준이다. 조회만 하고 주문은 사용자가 버튼을 눌러야 나간다
+# 하루의 알림은 모두 버튼 키(기준일)가 오늘이다: 08:40 알림으로 주문한 종목을 10시 알림에서 또 주문하는 일을 막는다 (중복 방지 키가 종목 + 기준일)
+# 조회는 /now와 같은 잠금(bot_data['busy'])을 쓴다. 이미 조회 중이면 그 결과가 곧 오므로 이번 자동 알림은 건너뛴다
+import asyncio
+from datetime import date, datetime, time, timedelta
+from typing import Callable, NamedTuple
+
+from bot.fill_watch import next_run
+from bot.messages import Message, build_messages
+from bot.price import remember_sent
+from kis.market_hours import now_kst
+from rn.config import MAX_POSITIONS
+from rn.order_plan import has_room
+from screening.service import Screened, screen_confirmed, screen_live
+
+MORNING_AT = time(8, 40)
+LIVE_AT = (time(10), time(12), time(14))
+
+FULL_TEXT = f'보유가 이미 {MAX_POSITIONS}종목이라 새 주문 버튼은 없습니다'
+NO_DATA_TEXT = '오늘 장중 데이터가 없습니다 (휴장이거나 장 시작 전)'
+FAILED_TEXT = '⚠️ 1차 후보 자동 알림을 만들지 못했습니다. [📡 지금 후보 보기]로 다시 조회해 주세요.'
+
+def room_for_new(count_held: Callable[[], set[str]]) -> bool:
+  # 새 1차 주문 자리가 있는가. 조회에 실패하면 버튼은 남긴다 (누르는 순간 주문 쪽에서 다시 확인해 막는다)
+  try:
+    return has_room(len(count_held()))
+  except Exception:
+    return True
+
+def with_notes(messages: list[Message], notes: list[str]) -> list[Message]:
+  # 요약(첫 메시지) 끝에 안내 줄을 붙인다
+  head, *rest = messages
+  return [Message('\n'.join([head.text, *notes]), head.buttons), *rest]
+
+def live_messages(result: Screened | None, capital: int | None = None, can_order: bool = True) -> list[Message]:
+  # 장중 조회 결과 → 보낼 메시지들. 일부 종목을 못 받았으면 요약에 적고, 자리가 없으면 주문 버튼을 뺀다고 적는다
+  if result is None:
+    return [Message(NO_DATA_TEXT, [])]
+  messages = build_messages(result.found, result.as_of, live=True, can_order=can_order, capital=capital, excluded=result.excluded)
+  notes = ([f'(받지 못한 종목 {result.failed}개)'] if result.failed else []) + ([FULL_TEXT] if not can_order else [])
+  return with_notes(messages, notes)
+
+def previous_weekday(day: date) -> date:
+  before = day - timedelta(days=1)
+  return before if before.weekday() < 5 else previous_weekday(before)
+
+def stale_notes(data_day: date, today: date) -> list[str]:
+  # 일봉이 직전 평일보다 오래됐으면 알린다. 공휴일은 알 수 없어 연휴 다음 날에도 나온다
+  if data_day >= previous_weekday(today):
+    return []
+  return [f'⚠️ 일봉이 {data_day}까지만 있습니다. 그 뒤로 휴장이 아니었다면 수집이 밀린 것이니 확인해 주세요']
+
+def morning_messages(result: Screened, today: date, capital: int | None = None, can_order: bool = True) -> list[Message]:
+  # 버튼 키는 오늘, 글에는 실제 일봉 날짜를 적는다
+  title = f'☀️ {today} 아침 후보 ({result.as_of} 마감 기준)'
+  messages = build_messages(result.found, today, can_order=can_order, capital=capital, excluded=result.excluded, title=title)
+  return with_notes(messages, stale_notes(result.as_of, today) + ([FULL_TEXT] if not can_order else []))
+
+class Alert(NamedTuple):
+  result: Screened         # as_of는 버튼 키와 같은 오늘. 버튼을 누를 때 알림 정보를 찾는 데 쓴다
+  messages: list[Message]
+
+Compute = Callable[[], Alert | None]   # 보낼 것이 없으면 None
+
+def make_morning(capital: int | None, count_held: Callable[[], set[str]], screen: Callable[[], Screened] = screen_confirmed,
+                 now: Callable[[], datetime] = now_kst) -> Compute:
+  def compute() -> Alert:
+    result, today = screen(), now().date()
+    return Alert(result._replace(as_of=today), morning_messages(result, today, capital, room_for_new(count_held)))
+  return compute
+
+def make_live(capital: int | None, count_held: Callable[[], set[str]], screen: Callable[[], Screened | None] = screen_live) -> Compute:
+  # 장중 데이터가 없으면(공휴일) 조용히 넘어간다
+  def compute() -> Alert | None:
+    result = screen()
+    return None if result is None else Alert(result, live_messages(result, capital, room_for_new(count_held)))
+  return compute
+
+async def send_alert(bot_data: dict, send: Callable, compute: Compute) -> None:
+  # send는 Message 하나를 보낸다. 한 번 실패해도 반복은 계속된다
+  if bot_data.get('busy'):
+    print('후보 자동 알림: 이미 조회 중이라 건너뜀', flush=True)
+    return
+  bot_data['busy'] = True
+  try:
+    alert = await asyncio.to_thread(compute)
+    if alert is not None:
+      remember_sent(bot_data, alert.result)
+      for message in alert.messages:
+        await send(message)
+  except Exception as error:
+    print(f'후보 자동 알림 실패: {error}', flush=True)
+    await notify_failure(send)
+  finally:
+    bot_data['busy'] = False
+
+async def notify_failure(send: Callable) -> None:
+  try:
+    await send(Message(FAILED_TEXT, []))
+  except Exception as error:   # 텔레그램 자체가 안 되는 경우
+    print(f'실패 알림도 보내지 못함: {error}', flush=True)
+
+async def repeat_at(job: Callable, at: time, now: Callable[[], datetime] = now_kst, sleep: Callable = asyncio.sleep) -> None:
+  # 평일 at 시각마다 job을 부른다. 시계가 조금 일찍 깨도 같은 시각을 두 번 돌리지 않게 지난 목표 시각 뒤부터 센다
+  last = now()
+  while True:
+    last = next_run(max(now(), last), at)
+    await sleep((last - now()).total_seconds())
+    await job()
+
+async def candidate_alert_loop(bot_data: dict, send: Callable, morning: Compute, live: Compute, now: Callable[[], datetime] = now_kst,
+                               sleep: Callable = asyncio.sleep) -> None:
+  jobs = [(morning, MORNING_AT)] + [(live, at) for at in LIVE_AT]
+  await asyncio.gather(*(repeat_at(lambda compute=compute: send_alert(bot_data, send, compute), at, now, sleep) for compute, at in jobs))

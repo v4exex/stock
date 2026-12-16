@@ -4,8 +4,8 @@ from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 
-from bot.app import (BUSY_TEXT, FULL_TEXT, NO_DATA_TEXT, NOW_BUTTON, WAIT_TEXT, build_app, keyboard, live_messages, make_now_handler,
-                     room_for_new)
+from bot.app import BUSY_TEXT, NOW_BUTTON, WAIT_TEXT, build_app, keyboard, make_now_handler
+from bot.candidate_alert import FULL_TEXT, NO_DATA_TEXT, live_messages, room_for_new
 from rn.candidate import Candidate
 from screening.service import Screened
 

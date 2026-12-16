@@ -89,16 +89,17 @@ def candidate_buttons(code: str, as_of: date, can_order: bool = True) -> list[li
   first = [Button('✅ 주문', callback_data('order', code, as_of))] if can_order else []
   return [first + [Button('✏️ 가격 바꾸기', callback_data('price', code, as_of))]]
 
-def header_text(count: int, as_of: date, live: bool = False, excluded: int = 0) -> str:
-  title = f'장중 현재가 기준 {as_of} (확정 아님)' if live else f'{as_of} 마감 기준 내일 후보'
+def header_text(count: int, as_of: date, live: bool = False, excluded: int = 0, title: str | None = None) -> str:
+  title = title or (f'장중 현재가 기준 {as_of} (확정 아님)' if live else f'{as_of} 마감 기준 내일 후보')
   body = f'후보 {count}개' if count else '조건에 맞는 후보가 없습니다'
   if excluded:
     body += f' (수급 필터로 {excluded}개 제외)'
   return f'{title}\n{body}\n{DISCLAIMER}'
 
-def build_messages(found: list[dict], as_of: date, live: bool = False, can_order: bool = True, capital: int | None = None, excluded: int = 0) -> list[Message]:
+def build_messages(found: list[dict], as_of: date, live: bool = False, can_order: bool = True, capital: int | None = None, excluded: int = 0,
+                   title: str | None = None) -> list[Message]:
   # 첫 메시지는 요약, 이어서 종목마다 한 메시지(버튼이 종목별이라). 한 메시지가 텔레그램 길이 제한을 넘지 않는다
-  header = Message(header_text(len(found), as_of, live, excluded), [])
+  header = Message(header_text(len(found), as_of, live, excluded, title), [])
   return [header] + [
     Message(candidate_text(f, live, capital), candidate_buttons(f['code'], as_of, can_order)) for f in found
   ]

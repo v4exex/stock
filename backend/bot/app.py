@@ -5,6 +5,7 @@
 # 평일 15:45(와 켤 때) 1차 주문의 체결을 확인해 기록하고 알린다 (bot.fill_watch · bot.fill_check)
 # 실전이면 평일 16:00(와 켤 때) 전부 판 종목의 2차 예약을 취소하고(bot.second_cancel), 체결된 종목의 2차 예약을 버튼 없이 걸고 알린다 (bot.second_order)
 # 평일 08:40 만기가 된 보유 종목을 알린다 (bot.expiry_alert)
+# 평일 08:40 · 10 · 12 · 14시 1차 후보를 자동으로 보낸다. TRADING_MODE가 off여도 돈다 (bot.candidate_alert)
 import asyncio
 import re
 from typing import Callable
@@ -13,6 +14,7 @@ from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from bot.auto_cancel import auto_cancel_loop, make_live_check
+from bot.candidate_alert import candidate_alert_loop, live_messages, make_live, make_morning, room_for_new
 from bot.expiry_alert import EXPIRY_AT, make_expiry_check
 from bot.fill_check import make_live_check as make_fill_check
 from bot.fill_watch import daily_loop, fill_check_loop, in_order
@@ -22,38 +24,16 @@ from bot.second_order import live_second_check
 from bot.price import build_price_handlers, remember_sent
 from config import settings
 from kis.market_hours import now_kst
-from rn.config import MAX_POSITIONS
-from rn.order_plan import has_room
 from screening.service import Screened, screen_live
 from bot.send_candidates import to_markup
-from bot.messages import Message, build_messages
+from bot.messages import Message
 
 NOW_BUTTON = '📡 지금 후보 보기'
 WAIT_TEXT = '장중 현재가를 조회합니다. 약 2분 걸립니다…'
 BUSY_TEXT = '이미 조회 중입니다. 끝나면 결과가 옵니다.'
-FULL_TEXT = f'보유가 이미 {MAX_POSITIONS}종목이라 새 주문 버튼은 없습니다'
-NO_DATA_TEXT ='오늘 장중 데이터가 없습니다 (휴장이거나 장 시작 전)'
 
 def keyboard() -> ReplyKeyboardMarkup:
   return ReplyKeyboardMarkup([[NOW_BUTTON]], resize_keyboard=True, is_persistent=True)
-
-def room_for_new(count_held: Callable[[], set[str]]) -> bool:
-  # 새 1차 주문 자리가 있는가. 조회에 실패하면 버튼은 남긴다 (누르는 순간 주문 쪽에서 다시 확인해 막는다)
-  try:
-    return has_room(len(count_held()))
-  except Exception:
-    return True
-
-def live_messages(result: Screened | None, capital: int | None = None, can_order: bool = True) -> list[Message]:
-  # 장중 조회 결과 → 보낼 메시지들. 일부 종목을 못 받았으면 요약에 적고, 자리가 없으면 주문 버튼을 뺀다고 적는다
-  if result is None:
-    return [Message(NO_DATA_TEXT, [])]
-  messages = build_messages(result.found, result.as_of, live=True, can_order=can_order, capital=capital, excluded=result.excluded)
-  notes = ([f'(받지 못한 종목 {result.failed}개)'] if result.failed else []) + ([FULL_TEXT] if not can_order else [])
-  if notes:
-    head = messages[0]
-    messages[0] = Message('\n'.join([head.text, *notes]), head.buttons)
-  return messages
 
 async def reply_all(update: Update, messages: list[Message]) -> None:
   for message in messages:
@@ -87,8 +67,9 @@ async def register_commands(app: Application) -> None:
   await app.bot.set_my_commands([('now', '지금 후보 보기'), ('start', '버튼 표시')])
 
 def make_post_init(chat_id: int, auto_cancel_check: Callable[[], str | None] | None, fill_check: Callable[[bool], str | None] | None = None,
-                   second_check: Callable[[bool], str | None] | None = None, expiry_check: Callable[[bool], str | None] | None = None):
-  # 봇이 켜질 때 명령 목록을 등록하고, 확인 함수가 있으면 반복 작업을 띄운다: 장중 자동 취소(1분), 마감 뒤 체결 확인 · 2차 예약(하루 한 번), 아침 만기 알림(하루 한 번)
+                   second_check: Callable[[bool], str | None] | None = None, expiry_check: Callable[[bool], str | None] | None = None,
+                   candidate_alerts: tuple[Callable, Callable] | None = None):
+  # 봇이 켜질 때 명령 목록을 등록하고, 확인 함수가 있으면 반복 작업을 띄운다: 장중 자동 취소(1분), 마감 뒤 체결 확인 · 2차 예약(하루 한 번), 아침 만기 알림(하루 한 번), 1차 후보 알림(하루 네 번)
   async def post_init(app: Application) -> None:
     await register_commands(app)
     send = lambda text: app.bot.send_message(chat_id=chat_id, text=text)
@@ -98,10 +79,13 @@ def make_post_init(chat_id: int, auto_cancel_check: Callable[[], str | None] | N
       app.bot_data['fill_check_task'] = asyncio.create_task(fill_check_loop(send, fill_check, second_check=second_check))
     if expiry_check:
       app.bot_data['expiry_task'] = asyncio.create_task(daily_loop(send, expiry_check, EXPIRY_AT, now_kst, asyncio.sleep))
+    if candidate_alerts:
+      send_message = lambda m: app.bot.send_message(chat_id=chat_id, text=m.text, reply_markup=to_markup(m))
+      app.bot_data['candidate_task'] = asyncio.create_task(candidate_alert_loop(app.bot_data, send_message, *candidate_alerts))
   return post_init
 
 async def stop_background_tasks(app: Application) -> None:
-  for name in ('auto_cancel_task', 'fill_check_task', 'expiry_task'):
+  for name in ('auto_cancel_task', 'fill_check_task', 'expiry_task', 'candidate_task'):
     task = app.bot_data.get(name)
     if task:
       task.cancel()
@@ -109,8 +93,9 @@ async def stop_background_tasks(app: Application) -> None:
 def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital: int | None = None,
               count_held: Callable[[], set[str]] = fetch_held_codes, auto_cancel_check: Callable[[], str | None] | None = None,
               fill_check: Callable[[bool], str | None] | None = None, second_check: Callable[[bool], str | None] | None = None,
-              expiry_check: Callable[[bool], str | None] | None = None) -> Application:
-  post_init = make_post_init(chat_id, auto_cancel_check, fill_check, second_check, expiry_check)
+              expiry_check: Callable[[bool], str | None] | None = None,
+              candidate_alerts: tuple[Callable, Callable] | None = None) -> Application:
+  post_init = make_post_init(chat_id, auto_cancel_check, fill_check, second_check, expiry_check, candidate_alerts)
   app = Application.builder().token(token).post_init(post_init).post_shutdown(stop_background_tasks).build()
   mine = filters.Chat(chat_id=chat_id)  # 본인 chat_id가 아니면 반응하지 않는다
   now = make_now_handler(compute, capital, count_held)
@@ -131,4 +116,5 @@ if __name__ == '__main__':
             auto_cancel_check=make_live_check() if ordering else None,
             fill_check=make_fill_check(settings.TRADING_MODE) if ordering else None,
             second_check=in_order(live_cancel_check, live_second_check) if settings.TRADING_MODE == 'live' else None,
-            expiry_check=make_expiry_check(settings.TRADING_MODE) if ordering else None).run_polling()
+            expiry_check=make_expiry_check(settings.TRADING_MODE) if ordering else None,
+            candidate_alerts=(make_morning(settings.TOTAL_CAPITAL, fetch_held_codes), make_live(settings.TOTAL_CAPITAL, fetch_held_codes))).run_polling()
