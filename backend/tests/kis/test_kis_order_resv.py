@@ -50,6 +50,10 @@ def test_cancel_sends_seq_and_order_date():
   assert path.endswith('/order-resv-rvsecncl') and tr_id == 'CTSC0009U'
   assert body['RSVN_ORD_SEQ'] == '0000088793' and body['RSVN_ORD_ORD_DT'] == '20261217'
 
+def test_cancel_not_processed_is_an_error():
+  with pytest.raises(RuntimeError):
+    cancel_resv(ACCOUNT, to_resv(ITEM), lambda *a: {'output': {'NRML_PRCS_YN': 'N'}})
+
 def test_find_ignores_leading_zeros():
   orders = [to_resv(ITEM)]
   assert find_resv(orders, '88793') is orders[0] and find_resv(orders, '1') is None

@@ -4,10 +4,10 @@
 - `CLAUDE.md` · `.claude/rn기법.md`(12절 "시스템 구성" · "주문 연결 현황") · 이 파일
 
 ## 현재 상태
-- **2차 기간예약 코드**: 기록 테이블(`rn_second_orders`) · 3분할 계산 · 한투 예약 매수/조회/취소(`kis/order_resv.py`) · 자동 접수(`bot/second_order.py`) · 전부 팔면 자동 취소(`bot/second_cancel.py`). **실제 한투로 예약을 보낸 적은 없다**
+- **2차 기간예약 코드**: 기록 테이블(`rn_second_orders`) · 3분할 계산 · 한투 예약 매수/조회/취소(`kis/order_resv.py`) · 자동 접수(`bot/second_order.py`) · 전부 팔면 자동 취소(`bot/second_cancel.py`). 한투 명령은 실전 1주로 확인했고, 봇의 자동 흐름은 실전에서 아직 돌지 않았다
 - 커밋은 `4fc7e2e`(자동 접수)까지. **커밋 전**(커밋했으면 무시): 자동 취소 · 문서 정리 · 만기 알림(`bot/expiry_alert.py`, 평일 08:40)
-- 테스트 537개 통과 (`backend/`에서 `uv run pytest -q`)
-- `backend/.env`: `TRADING_MODE=off` · `TOTAL_CAPITAL=1_000_000`(실전 원금). ⚠️ **1주 시험 전에는 봇을 `live`로 켜지 않는다**
+- 테스트 538개 통과 (`backend/`에서 `uv run pytest -q`)
+- `backend/.env`: `TRADING_MODE=off` · `TOTAL_CAPITAL=1_000_000`(실전 원금).
 - DB(이 노트북, 로컬 PostgreSQL 18) 마지막 저장일: 일봉 12-09 · 지수 12-09 · 수급 12-10 · 공시 12-10 · 뉴스 12-15. **서버가 돌아갈 때까지 이 노트북에서 수집하지 않기로 했다**(서버에서 `collect.run_all`로 이어 받는다)
 - `rn_entries` 3줄은 모의 시험 기록이다(흥아해운 체결 712주 · 넷마블 · 금호타이어 취소). 모의 계좌에 남은 종목은 없다(12-15에 모두 매도, 12-16 조회로 확인)
 - 덤프: `stock/backups/stock_20261215.dump`(107MB, 복원 확인함). 서버로 옮길 파일: `C:\down\서버 옮길 파일\`의 `.env` + 덤프
@@ -15,18 +15,9 @@
 
 ## 할 일 (이 순서를 추천)
 
-### 1. 2차 예약 실전 1주 시험 (평일 16:00 이후, 서버 없이 가능)
-`backend/`의 PowerShell에서. 종료일은 내일부터 30일 안의 날짜로, 가격은 체결되지 않을 만큼 낮되 하한가보다 높게 바꾼다
-```powershell
-$env:TRADING_MODE='live'
-uv run python -m kis.order_resv buy 005930 130000 1 20261218
-uv run python -m kis.order_resv list
-uv run python -m kis.order_resv cancel 예약순번
-uv run python -m kis.order_resv list
-Remove-Item Env:TRADING_MODE
-```
-- 볼 것: 취소가 되는지(조직번호를 비워 보낸다) · 조회 응답이 코드와 맞는지. **취소가 안 되면 한투 앱에서 바로 취소**한다
-- 나중에 볼 것: 2차 가격이 하한가보다 낮아 하루 거부돼도 예약이 이어지는지
+### 1. 2차 예약 실전 1주 시험 — 끝 (2026-12-16)
+- 접수 · 조회 · 취소 모두 정상, 남은 예약 없음
+- 아직 모르는 것: 2차 가격이 하한가보다 낮아 하루 거부돼도 예약이 이어지는지 · 일부 체결됐을 때의 조회 응답 · 봇의 자동 접수와 자동 취소 흐름(실제 1차 체결이 있어야 볼 수 있다)
 
 ### 2. 서버 노트북 디스크 확인 (집에서)
 - 우분투는 깔렸지만 특정 명령에서 SSD `I/O error`가 계속 난다. 절전을 끄라는 안내대로 했는데도 같다. 분해는 어렵다

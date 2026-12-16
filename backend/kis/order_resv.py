@@ -65,13 +65,17 @@ def fetch_recent_resv(account: Account, today: date, code: str = '', get: Get = 
   return fetch_resv_orders(account, today - timedelta(days=MAX_RESV_DAYS + 1), today + timedelta(days=7), code, get)
 
 def resv_cancel_body(account: Account, resv: dict) -> dict:
-  # 조직번호는 조회 응답에 없고, 한투 샘플(POSTMAN · Sample01)은 취소에 필요 없다고 해 비워 보낸다
+  # 조직번호는 조회 응답에 없고, 비워 보내도 취소된다 (2026-12-16 실전 확인)
   return {'CANO': account.cano, 'ACNT_PRDT_CD': account.acnt_prdt_cd, 'RSVN_ORD_SEQ': resv['rsvn_ord_seq'],
           'RSVN_ORD_ORGNO': '', 'RSVN_ORD_ORD_DT': resv['rsvn_ord_ord_dt']}
 
 def cancel_resv(account: Account, resv: dict, post: Post = kis_post) -> dict:
   # 이미 일반주문으로 나간 오늘 몫은 취소되지 않는다. 다음 영업일부터의 예약만 사라진다
-  return _lower(post(RESV_CANCEL_PATH, RESV_CANCEL_TR_ID, resv_cancel_body(account, resv)).get('output') or {})
+  # 성공이면 {'nrml_prcs_yn': 'Y'}. 응답이 와도 Y가 아니면 취소되지 않은 것으로 본다
+  result = _lower(post(RESV_CANCEL_PATH, RESV_CANCEL_TR_ID, resv_cancel_body(account, resv)).get('output') or {})
+  if result.get('nrml_prcs_yn') != 'Y':
+    raise RuntimeError(f'예약 취소가 정상 처리되지 않았습니다: {result}')
+  return result
 
 def find_resv(orders: list[dict], seq: str) -> dict | None:
   # 순번 앞의 0은 무시하고 비교한다
