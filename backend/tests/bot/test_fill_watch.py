@@ -16,14 +16,14 @@ def test_next_run_skips_weekend():
   assert next_run(at(18, 16)) == at(21, 15, 45)   # 금요일 마감 뒤 → 월요일
   assert next_run(at(19, 10)) == at(21, 15, 45)   # 토요일
 
-def run_loop(clock, check):
+def run_loop(clock, check, second=None):
   sent = []
   async def send(text):
     sent.append(text)
   async def sleep(seconds):
     raise asyncio.CancelledError   # 첫 대기에서 멈춘다
   try:
-    asyncio.run(fill_check_loop(send, check, now=lambda: clock, sleep=sleep))
+    asyncio.run(fill_check_loop(send, check, now=lambda: clock, sleep=sleep, second_check=second))
   except asyncio.CancelledError:
     pass
   return sent
@@ -34,6 +34,9 @@ def test_catch_up_on_start_excludes_today_before_close_and_includes_after():
   run_loop(at(15, 10), check)
   run_loop(at(15, 16), check)
   assert calls == [False, True]
+
+def test_second_orders_run_after_fill_check_on_start():
+  assert run_loop(at(15, 17), lambda today: '체결', lambda today: '2차 예약') == ['체결', '2차 예약']
 
 def test_sends_text_and_survives_check_error():
   assert run_loop(at(15, 10), lambda include_today: '체결 알림') == ['체결 알림']

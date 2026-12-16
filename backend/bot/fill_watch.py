@@ -1,9 +1,11 @@
 # 마감 뒤 하루 한 번(평일 15:45) 1차 체결을 확인하는 반복 작업 (rn기법.md 12절). 장중 1분 반복인 자동 취소(bot.auto_cancel)와는 따로다
+# 실전이면 이어서 16:00에 2차 예약(bot.second_order)도 돌린다. 켤 때는 체결 확인이 끝난 뒤에 2차 예약을 한다 (방금 기록한 체결을 쓰게)
 # 봇을 켤 때도 한 번 확인해 꺼져 있던 날을 따라잡는다. 장 마감(15:45) 전에 켰다면 오늘 주문은 뺀다 (체결이 더 늘 수 있다)
 import asyncio
 from datetime import datetime, time, timedelta
 from typing import Callable
 
+from bot.second_order import SECOND_AT
 from kis.market_hours import KST, now_kst
 
 RUN_AT = time(15, 45)   # 장 마감(15:30) 뒤. 기간예약주문 접수 시작(15:40)과도 맞는다
@@ -25,11 +27,17 @@ async def run_and_send(send: Callable, check: Callable[[bool], str | None], incl
     if text:
       await send(text)
   except Exception as error:
-    print(f'체결 확인 실패: {error}', flush=True)
+    print(f'마감 뒤 확인 실패: {error}', flush=True)
 
-async def fill_check_loop(send: Callable, check: Callable[[bool], str | None], at: time = RUN_AT,
-                          now: Callable[[], datetime] = now_kst, sleep: Callable = asyncio.sleep) -> None:
-  await run_and_send(send, check, include_today=now().astimezone(KST).time() >= at)   # 켤 때 따라잡기
+async def daily_loop(send: Callable, check: Callable[[bool], str | None], at: time, now: Callable[[], datetime], sleep: Callable) -> None:
   while True:
     await sleep((next_run(now(), at) - now()).total_seconds())
     await run_and_send(send, check, include_today=True)
+
+async def fill_check_loop(send: Callable, check: Callable[[bool], str | None], at: time = RUN_AT,
+                          now: Callable[[], datetime] = now_kst, sleep: Callable = asyncio.sleep,
+                          second_check: Callable[[bool], str | None] | None = None, second_at: time = SECOND_AT) -> None:
+  jobs = [(check, at)] + ([(second_check, second_at)] if second_check else [])
+  for job, job_at in jobs:   # 켤 때 따라잡기. 순서대로 하나씩
+    await run_and_send(send, job, include_today=now().astimezone(KST).time() >= job_at)
+  await asyncio.gather(*(daily_loop(send, job, job_at, now, sleep) for job, job_at in jobs))

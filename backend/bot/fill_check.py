@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from bot.entry_store import load_unfilled_entries, mark_filled
 from bot.fill_text import fill_text, failure_text
 from bot.open_positions import with_retry
+from bot.second_text import MOCK_NOTE
 from config import settings
 from database import engine
 from kis.account import parse_account
@@ -67,7 +68,8 @@ def make_live_check(mode: str) -> Callable[[bool], str | None]:
   def check(include_today: bool) -> str | None:
     kis = trading_session(mode)
     filled, failed = run_fill_check(mode, now_kst().date(), include_today, kis)
-    lines = [fill_text(kis.label, e) for e in filled] + ([failure_text(kis.label, failed)] if failed else [])
+    note = [MOCK_NOTE] if filled and mode == 'mock' else []
+    lines = [fill_text(kis.label, e) for e in filled] + note + ([failure_text(kis.label, failed)] if failed else [])
     return '\n\n'.join(lines) or None
   return check
 
