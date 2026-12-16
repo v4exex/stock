@@ -1,7 +1,8 @@
 # 서버에서 자주 쓰는 명령어   (보기: cat ~/stock/remember/server.md)
 
 ## 접속 (데스크탑 · 개발 노트북의 PowerShell에서)
-ssh v4exex@192.168.219.106
+ssh v4exex@100.66.119.17                   # 어디서나 (이 PC에 Tailscale이 켜져 있어야 한다)
+ssh v4exex@192.168.219.106                 # 집 안에서만
 
 ## 상태 보기
 cd ~/stock && docker compose ps            # db와 bot이 Up이면 정상
