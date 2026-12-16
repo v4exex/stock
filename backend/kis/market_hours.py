@@ -21,3 +21,14 @@ def is_market_open(now: datetime) -> bool:
   # 정규장(평일 09:00~15:30)인가. 공휴일은 알 수 없어 평일이면 연다 (공휴일에는 조회해도 주문이 없을 뿐이다)
   local = now.astimezone(KST)
   return local.weekday() < 5 and MARKET_OPEN <= local.time() < MARKET_CLOSE
+
+RESV_CLOSE, RESV_OPEN = time(7, 30), time(15, 40)      # 영업일 이 사이에는 예약주문을 받지 않는다
+RESET_START, RESET_END = time(23, 40), time(0, 10)     # 한투 서버 초기화. 매일 이 사이에는 예약주문을 받지 않는다
+
+def is_resv_open(now: datetime) -> bool:
+  # 예약주문을 받는 시간(15:40 ~ 다음 영업일 07:30, 초기화 시간 제외)인가. 공휴일은 알 수 없어 평일로 본다
+  local = now.astimezone(KST)
+  t = local.time()
+  if t >= RESET_START or t < RESET_END:
+    return False
+  return local.weekday() >= 5 or t < RESV_CLOSE or t >= RESV_OPEN
