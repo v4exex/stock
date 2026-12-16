@@ -1,4 +1,4 @@
-# 2차 예약 결과 알림 글 (rn기법.md 12절)
+# 2차 예약 · 예약 취소 결과 알림 글 (rn기법.md 12절)
 MOCK_NOTE = 'ℹ️ 2차 예약은 모의 서버가 지원하지 않아 걸지 않았습니다'
 
 STATUS_TEXT = {
@@ -19,3 +19,19 @@ def second_text(label: str, entry: dict, name: str, results: list[tuple[dict, st
 
 def check_failed_text(label: str, error: Exception) -> str:
   return f'⚠️ [{label}] 2차 예약 확인 중 오류가 났습니다 ({error}). 일부만 처리됐을 수 있으니 한투 앱에서 예약 내역을 확인해 주세요'
+
+CANCEL_TEXT = {
+  'cancelled': '✅ 취소',
+  'failed': '❌ 취소 실패: {detail} · 다음 확인 때 다시 시도합니다. 급하면 한투 앱에서 취소해 주세요',
+  'missing': '⚠️ 한투 예약 목록에서 찾지 못했습니다. 한투 앱에서 남은 예약이 없는지 확인해 주세요',
+  'unsaved': '⚠️ 취소했지만 기록 저장에 실패했습니다 ({detail})',
+}
+
+def cancel_text(label: str, code: str, results: list[tuple[dict, str, str]]) -> str:
+  # results: (예약 행, 상태, 사유)
+  lines = [f"· -{row['drop_pct']}% {row['ord_rsvn_unpr']:,}원 {row['ord_rsvn_qty']:,}주 {CANCEL_TEXT[status].format(detail=detail)}"
+           for row, status, detail in results]
+  return '\n'.join([f'🧹 [{label}] 2차 예약 취소 — {code}\n보유 수량이 없어(전부 매도) 남은 예약을 정리합니다'] + lines)
+
+def cancel_failed_text(label: str, error: Exception) -> str:
+  return f'⚠️ [{label}] 2차 예약 취소 확인 중 오류가 났습니다 ({error}). 전부 판 종목이 있으면 한투 앱에서 남은 예약을 확인해 주세요'

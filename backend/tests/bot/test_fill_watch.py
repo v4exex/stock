@@ -2,7 +2,7 @@
 import asyncio
 from datetime import datetime, time
 
-from bot.fill_watch import RUN_AT, fill_check_loop, next_run
+from bot.fill_watch import RUN_AT, fill_check_loop, in_order, next_run
 from kis.market_hours import KST
 
 def at(day: int, hour: int, minute: int = 0) -> datetime:
@@ -37,6 +37,10 @@ def test_catch_up_on_start_excludes_today_before_close_and_includes_after():
 
 def test_second_orders_run_after_fill_check_on_start():
   assert run_loop(at(15, 17), lambda today: '체결', lambda today: '2차 예약') == ['체결', '2차 예약']
+
+def test_in_order_joins_texts_and_is_none_when_nothing_to_say():
+  assert in_order(lambda t: '취소', lambda t: None, lambda t: '예약')(True) == '취소\n\n예약'
+  assert in_order(lambda t: None)(True) is None
 
 def test_sends_text_and_survives_check_error():
   assert run_loop(at(15, 10), lambda include_today: '체결 알림') == ['체결 알림']

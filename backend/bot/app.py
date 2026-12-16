@@ -3,7 +3,7 @@
 #   /now 또는 그 버튼  장중 현재가 기준 후보를 다시 계산해 종목별로 보낸다 (오늘 봉은 저장하지 않는다)
 # 켜 두는 동안 장중 1분마다: 보유가 3종목에 차면 체결되지 않은 새 종목의 매수 주문을 자동 취소하고 알린다 (bot.auto_cancel)
 # 평일 15:45(와 켤 때) 1차 주문의 체결을 확인해 기록하고 알린다 (bot.fill_watch · bot.fill_check)
-# 실전이면 평일 16:00(와 켤 때) 체결된 종목의 2차 예약을 버튼 없이 걸고 알린다 (bot.second_order)
+# 실전이면 평일 16:00(와 켤 때) 전부 판 종목의 2차 예약을 취소하고(bot.second_cancel), 체결된 종목의 2차 예약을 버튼 없이 걸고 알린다 (bot.second_order)
 import asyncio
 import re
 from typing import Callable
@@ -13,8 +13,9 @@ from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandl
 
 from bot.auto_cancel import auto_cancel_loop, make_live_check
 from bot.fill_check import make_live_check as make_fill_check
-from bot.fill_watch import fill_check_loop
+from bot.fill_watch import fill_check_loop, in_order
 from bot.open_positions import fetch_held_codes
+from bot.second_cancel import live_cancel_check
 from bot.second_order import live_second_check
 from bot.price import build_price_handlers, remember_sent
 from config import settings
@@ -123,4 +124,4 @@ if __name__ == '__main__':
   build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL,
             auto_cancel_check=make_live_check() if ordering else None,
             fill_check=make_fill_check(settings.TRADING_MODE) if ordering else None,
-            second_check=live_second_check if settings.TRADING_MODE == 'live' else None).run_polling()
+            second_check=in_order(live_cancel_check, live_second_check) if settings.TRADING_MODE == 'live' else None).run_polling()
