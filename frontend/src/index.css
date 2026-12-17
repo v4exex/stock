@@ -176,6 +176,11 @@ body {
   background: var(--paper);
   border-color: var(--line);
 }
+.login-guest {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin: 0.25rem 0;
+}
 .login-error {
   color: var(--up);
   font-size: 0.8125rem;

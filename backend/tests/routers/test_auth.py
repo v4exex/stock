@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from auth.password import hash_password, verify_password
 from auth.token import TokenError, issue_token, read_token
 from main import app
-from tests.routers.auth_helpers import ADMIN_PW, GUEST_PW, SECRET, auth_header, use_test_auth
+from tests.routers.auth_helpers import ADMIN_PW, SECRET, auth_header, use_test_auth
 
 client = TestClient(app)
 
@@ -31,16 +31,21 @@ def test_short_or_missing_secret_is_refused():
   with pytest.raises(TokenError, match='AUTH_SECRET'):
     issue_token('admin', 'short', days=1)
 
-def test_login_gives_token_with_role(monkeypatch):
+def test_guest_needs_no_password(monkeypatch):
   use_test_auth(monkeypatch)
-  res = client.post('/api/auth/login', json={'username': 'guest', 'password': GUEST_PW})
+  res = client.post('/api/auth/login', json={'username': 'guest'})
   assert res.status_code == 200 and res.json()['role'] == 'guest'
   me = client.get('/api/auth/me', headers={'Authorization': f"Bearer {res.json()['access_token']}"})
   assert me.json() == {'role': 'guest'}
 
+def test_admin_logs_in_with_password(monkeypatch):
+  use_test_auth(monkeypatch)
+  res = client.post('/api/auth/login', json={'username': 'admin', 'password': ADMIN_PW})
+  assert res.status_code == 200 and res.json()['role'] == 'admin'
+
 def test_wrong_password_or_unknown_user_is_401_in_korean(monkeypatch):
   use_test_auth(monkeypatch)
-  for body in ({'username': 'admin', 'password': 'wrong'}, {'username': 'root', 'password': ADMIN_PW}):
+  for body in ({'username': 'admin', 'password': 'wrong'}, {'username': 'admin'}, {'username': 'root', 'password': ADMIN_PW}):
     res = client.post('/api/auth/login', json=body)
     assert res.status_code == 401 and res.json()['detail'] == '아이디 또는 비밀번호가 맞지 않습니다'
 
