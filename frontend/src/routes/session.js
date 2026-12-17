@@ -17,4 +17,6 @@ export const clearSession = () => {
   localStorage.removeItem(ROLE_KEY)
 }
 
+export const isAdmin = () => getSession()?.role === 'admin'
+
 export const ROLE_LABEL = { admin: '관리자', guest: '손님' }

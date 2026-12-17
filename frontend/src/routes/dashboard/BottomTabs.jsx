@@ -1,12 +1,14 @@
 import { useState } from 'react'
+import { isAdmin } from '../session.js'
 
 // 대시보드 아래 탭 (spec/01-화면뼈대.md). 지금은 틀만: 탭마다 무엇이 들어올지 설명
-// 원칙: 증권사 앱에서 볼 수 있는 것은 뒤로, 우리 시스템에만 있는 것 위주
+// 원칙: 증권사 앱에서 볼 수 있는 것은 뒤로, 우리 시스템에만 있는 것 위주. adminOnly 탭은 guest에게 보이지 않는다
 const TABS = [
   {
     key: 'watch',
     label: '관심종목',
     icon: 'bi-star',
+    adminOnly: true,
     lines: ['한투에 등록한 관심종목을 가져와 보여 줍니다.', '종목마다 우리 기법 관점(RN 후보 여부 · 매수가까지 거리)을 함께 붙입니다.'],
   },
   {
@@ -23,10 +25,13 @@ const TABS = [
   },
 ]
 
-function TabBar({ active, onPick }) {
+// 지금 로그인한 사람에게 보일 탭 (guest는 adminOnly 탭을 뺀다)
+const visibleTabs = () => TABS.filter((t) => !t.adminOnly || isAdmin())
+
+function TabBar({ tabs, active, onPick }) {
   return (
     <div className="tabs" role="tablist" aria-label="대시보드 목록">
-      {TABS.map((t) => (
+      {tabs.map((t) => (
         <button key={t.key} type="button" role="tab" id={`tab-${t.key}`} aria-selected={active === t.key} aria-controls={`panel-${t.key}`}
           className={`tabs-item ${active === t.key ? 'is-active' : ''}`} onClick={() => onPick(t.key)}>
           <i className={`bi ${t.icon}`} aria-hidden="true" />
@@ -47,11 +52,12 @@ function TabPanel({ tab }) {
 }
 
 function BottomTabs() {
-  const [active, setActive] = useState(TABS[0].key)
+  const tabs = visibleTabs()
+  const [active, setActive] = useState(tabs[0].key)
   return (
     <section className="panel">
-      <TabBar active={active} onPick={setActive} />
-      <TabPanel tab={TABS.find((t) => t.key === active)} />
+      <TabBar tabs={tabs} active={active} onPick={setActive} />
+      <TabPanel tab={tabs.find((t) => t.key === active) ?? tabs[0]} />
     </section>
   )
 }
