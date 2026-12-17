@@ -16,6 +16,8 @@ function App() {
           const Page = PAGES[path]
           return <Route key={path} path={path} element={Page ? <Page /> : <Placeholder path={path} />} />
         })}
+        {/* 종목 차트: 후보 · 추천 목록에서 종목을 누르면 온다 (차트를 만들 때 Placeholder를 바꾼다) */}
+        <Route path="/chart/:code" element={<Placeholder path="/chart" />} />
       </Route>
     </Routes>
   )

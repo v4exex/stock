@@ -6,6 +6,6 @@ export const MENU = [
   { path: '/alerts', label: '알림', icon: 'bi-bell', iconActive: 'bi-bell-fill', note: '텔레그램으로 보낸 후보 · 체결 · 2차 예약 · 만기 알림을 모아 봅니다.' },
   { path: '/account', label: '계좌·주문', icon: 'bi-wallet', iconActive: 'bi-wallet-fill', note: '보유 종목과 주문 · 기간예약 내역을 보고, 매도와 취소를 합니다. 매수는 텔레그램에서만 합니다.' },
   { path: '/ai', label: 'AI 분석', icon: 'bi-chat-square-text', iconActive: 'bi-chat-square-text-fill', note: '종목을 꺼내면 오늘 오르거나 내린 이유 · 악재 경고 · 우리 기법 관점(후보 · 보유 · 2차 예약)을 요약하고, 이어서 AI와 이야기합니다.' },
-  { path: '/chart', label: 'RN 차트', icon: 'bi-bar-chart', iconActive: 'bi-bar-chart-fill', note: '일봉 위에 RN선과 예약 매수가를 그립니다.' },
+  { path: '/chart', label: '차트', icon: 'bi-bar-chart', iconActive: 'bi-bar-chart-fill', note: '종목 일봉 위에 기법의 선과 예약 매수가를 그립니다 (지금은 RN선, 기법이 늘면 함께). 후보 · 추천 목록에서 종목을 누르면 /chart/종목코드로 옵니다.' },
   { path: '/jobs', label: '작업 로그', icon: 'bi-clipboard-check', iconActive: 'bi-clipboard-check-fill' },
 ]
