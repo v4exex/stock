@@ -76,7 +76,13 @@ body {
   max-width: 760px;
 }
 
-/* 첫 화면: 오늘 일정 */
+.page-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* 작업 로그: 오늘 일정 */
 .today-date {
   font-size: clamp(1.75rem, 5vw, 2.5rem);
   font-weight: 800;
