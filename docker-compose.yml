@@ -1,4 +1,4 @@
-# 서버(미니PC)용: PostgreSQL + 텔레그램 봇. 개발 PC에서는 쓰지 않는다 (개발은 로컬 PostgreSQL + uv run)
+# 서버(미니PC)용: PostgreSQL + 텔레그램 봇 + 웹(api · web). 개발 PC에서는 쓰지 않는다 (개발은 로컬 PostgreSQL + uv run · npm run dev)
 # 사용 (이 파일이 있는 폴더에서):
 #   1) .env.example을 .env로 복사하고 POSTGRES_PASSWORD를 적는다 (영문 · 숫자만 쓴다: 주소에 들어간다)
 #   2) docker compose up -d --build            켜기 (봇 · DB가 죽거나 서버가 다시 켜져도 자동으로 다시 뜬다)
@@ -39,6 +39,29 @@ services:
     environment:
       DB_URL: postgresql+psycopg://stock:${POSTGRES_PASSWORD}@db:5432/stock   # .env의 DB_URL(localhost)을 덮어쓴다
       TZ: Asia/Seoul
+
+  # 웹 API (FastAPI). 봇과 같은 이미지 · 같은 .env, 실행 명령만 다르다. 밖으로 포트를 열지 않고 web(nginx)만 이쪽으로 넘긴다
+  api:
+    build: ./backend
+    restart: unless-stopped
+    command: ["fastapi", "run", "main.py", "--host", "0.0.0.0", "--port", "8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: ./backend/.env   # 로그인(AUTH_SECRET · ADMIN_PASSWORD_HASH)도 여기서 읽는다
+    environment:
+      DB_URL: postgresql+psycopg://stock:${POSTGRES_PASSWORD}@db:5432/stock
+      TZ: Asia/Seoul
+
+  # 웹 화면 (nginx): 빌드한 프론트를 내보내고 /api/...는 api로 넘긴다
+  # 접속: 집 안 http://192.168.219.106 · 밖에서는 Tailscale로 http://100.66.119.17 (공유기 포트를 열지 않으니 인터넷에는 공개되지 않는다)
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "80:80"
 
 volumes:
   pgdata:

@@ -22,8 +22,15 @@ ls -lh /data/backups
 bash ~/stock/server/daily_collect.sh       # 수집. 끝날 때까지 SSH 창을 닫지 않는다. 끝나면 텔레그램으로 결과
 bash ~/stock/server/backup_db.sh           # 백업. 실패했을 때만 텔레그램
 
+## 웹 (12-17부터 서버에)
+# 집 안: http://192.168.219.106   밖(Tailscale 켠 기기): http://100.66.119.17
+# 컨테이너: web(nginx, 80번) → /api는 api(FastAPI)로. 로그인 설정은 backend/.env의 AUTH_SECRET · ADMIN_PASSWORD_HASH
+docker compose logs --tail 50 api
+docker compose logs --tail 50 web
+
 ## 새 코드 반영 (개발 PC에서 git push 한 뒤)
-# 수집 중이면 멈추고, 15:55~16:05에도 멈춘다(--force로 시각 검사만 건너뜀). 끝에 봇 상태와 로그를 보여 준다
+# 수집 중이면 멈추고, 15:55~16:05에도 멈춘다(--force로 시각 검사만 건너뜀)
+# DB 구조가 바뀌었으면(alembic/versions에 새 파일) 스스로 백업한 뒤 alembic upgrade head까지 한다. 끝에 bot · api · web 상태를 본다
 # 다시 켜면 그 전에 온 알림의 버튼은 동작하지 않는다 → [📡 지금 후보 보기]로 새 알림
 bash ~/stock/server/deploy.sh
 

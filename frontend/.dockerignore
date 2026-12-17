@@ -1,0 +1,5 @@
+# 도커 빌드에 넣지 않는 것 (node_modules는 컨테이너 안에서 npm ci로 새로 설치한다)
+node_modules
+dist
+.playwright-mcp
+*.log

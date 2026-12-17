@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 서버에 새 코드를 올린다: git pull → 이미지 다시 만들기 → 바뀐 컨테이너만 다시 켜기 → 봇 상태 확인
+# 서버에 새 코드를 올린다: git pull → 이미지 다시 만들기 → (DB 구조가 바뀌었으면 백업 뒤 마이그레이션) → 바뀐 컨테이너만 다시 켜기 → 상태 확인
+# 컨테이너: db · bot(텔레그램 봇) · api(웹 API) · web(웹 화면, nginx)
 # 사용: bash ~/stock/server/deploy.sh          (15:55~16:05에는 멈춘다)
 #       bash ~/stock/server/deploy.sh --force  (시각 검사만 건너뛴다. 수집 중이면 여전히 멈춘다)
 # 직접 터미널에서 돌리는 것이라 텔레그램으로 알리지 않는다
@@ -22,18 +23,43 @@ fi
 echo "── git pull"
 git pull --ff-only
 
-# 4) 이미지를 다시 만들고, 바뀐 컨테이너만 다시 만든다 (DB 데이터는 볼륨에 남는다. down -v는 쓰지 않는다)
-echo "── docker compose up -d --build"
-docker compose up -d --build
+# 4) 이미지만 먼저 만든다 (아직 컨테이너는 그대로 돈다)
+echo "── docker compose build"
+docker compose build
 
-# 5) 봇이 떠 있는지 본다. 설정 오류(.env의 잘못된 값 등)면 켜졌다가 곧 꺼지므로 조금 기다렸다 본다
+# 5) DB 구조가 바뀌었으면(alembic/versions에 새 파일) 백업한 뒤 마이그레이션한다
+alembic_rev() { docker compose run --rm --no-deps -T bot alembic "$1" </dev/null 2>/dev/null | awk 'NF {print $1}' | tail -n 1; }
+current="$(alembic_rev current)"
+head="$(alembic_rev heads)"
+if [ -z "$head" ]; then
+  echo "❌ 마이그레이션 상태를 읽지 못했습니다 (db가 떠 있는지 확인: docker compose ps)"
+  exit 1
+fi
+if [ "$current" != "$head" ]; then
+  echo "── DB 구조 변경: ${current:-없음} → $head. 먼저 백업합니다"
+  bash server/backup_db.sh
+  docker compose run --rm --no-deps -T bot alembic upgrade head </dev/null
+else
+  echo "── DB 구조 변경 없음 ($head)"
+fi
+
+# 6) 바뀐 컨테이너만 다시 만든다 (DB 데이터는 볼륨에 남는다. down -v는 쓰지 않는다)
+echo "── docker compose up -d"
+docker compose up -d
+
+# 7) 떠 있는지 본다. 설정 오류(.env의 잘못된 값 등)면 켜졌다가 곧 꺼지므로 조금 기다렸다 본다
 sleep 5
 echo "── 상태"
 docker compose ps
-echo "── 봇 로그 (최근 20줄)"
-docker compose logs --tail 20 bot
-if ! docker compose ps --status running --services | grep -qx bot; then
-  echo "❌ 봇이 떠 있지 않습니다. 위 로그를 확인하세요"
+echo "── 봇 로그 (최근 15줄)"
+docker compose logs --tail 15 bot
+running="$(docker compose ps --status running --services)"
+missing=""
+for service in bot api web; do
+  grep -qx "$service" <<<"$running" || missing="$missing $service"
+done
+if [ -n "$missing" ]; then
+  echo "❌ 떠 있지 않은 컨테이너:$missing — docker compose logs --tail 50 <이름> 으로 확인하세요"
   exit 1
 fi
-echo "✅ 배포 끝 ($(git log -1 --format='%h %s'))"
+echo "✅ 배포 끝 ($(git log -1 --format='%h %s')). 웹: http://192.168.219.106 (집) · http://100.66.119.17 (Tailscale)"
