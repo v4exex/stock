@@ -81,7 +81,6 @@ def candidate_text(found: dict, live: bool = False, capital: int | None = None) 
     *flow_lines(found),
     f'상단 -4% 터치 {found["days_since_touch"]}일 전 · 1,500억 거래대금 {found["big_volume_days"]}회',
     *bad_news_lines(found),
-    DISCLAIMER,
   ])
 
 def candidate_buttons(code: str, as_of: date, can_order: bool = True) -> list[list[Button]]:

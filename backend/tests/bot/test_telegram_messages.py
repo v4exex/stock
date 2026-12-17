@@ -29,11 +29,12 @@ def test_market_cap_units():
   assert format_market_cap(25419) == '2.5조'
   assert format_market_cap(3716) == '3,716억'
 
-def test_candidate_text_has_required_fields_and_disclaimer():
+def test_candidate_text_has_required_fields_without_disclaimer():
   text = candidate_text(found())
   for part in ('넷마블 (251270)', '종가 31,250원', '2.5조', 'RN선 30,000원 (상단 50,000원)', '예약 매수가 31,200원',
-               '0.2% 하락 필요', '215일 전', '1,500억 거래대금 1회', DISCLAIMER):
+               '0.2% 하락 필요', '215일 전', '1,500억 거래대금 1회'):
     assert part in text
+  assert DISCLAIMER not in text
 
 def test_below_candidate_is_marked():
   text = candidate_text(found(below=True, distance='-0.009'))
