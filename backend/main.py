@@ -3,6 +3,8 @@ from fastapi.middleware.cors import CORSMiddleware
 import logging
 import time
 
+from routers import market
+
 app = FastAPI()
 logger = logging.getLogger('uvicorn.error')
 
@@ -26,3 +28,5 @@ app.add_middleware(
 @app.get('/api/health')
 def health():
   return {'status': 'ok'}
+
+app.include_router(market.router)
