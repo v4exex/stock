@@ -1,111 +1,190 @@
+/* 앱 공통 스타일. Bootstrap 위에 얹는다 (main.jsx에서 Bootstrap 다음에 불러온다)
+   색: 국내 증시 관례 — 상승 빨강 · 하락 파랑. 남색 상단 메뉴, 흰 바탕 */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
-
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
+  --ink: #1b2a3a;
+  --paper: #f7f8fa;
+  --line: #dde2e8;
+  --muted: #6a7686;
+  --up: #d1343f;
+  --down: #2457c5;
+  --topbar-h: 56px;
+  --bs-body-font-family: 'Malgun Gothic', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  --bs-body-bg: var(--paper);
+  --bs-body-color: var(--ink);
+  --bs-link-color-rgb: 36, 87, 197;
 }
 
 body {
-  margin: 0;
+  padding-top: var(--topbar-h);
+  word-break: keep-all;
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
+/* 상단 고정 메뉴 */
+.topbar {
+  min-height: var(--topbar-h);
+  background: var(--ink);
 }
-
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+.topbar .navbar-brand {
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
-
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+.topbar .navbar-toggler {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.35);
+  font-size: 1.25rem;
+}
+.topbar .nav-link {
+  color: rgba(255, 255, 255, 0.72);
+  padding-inline: 0.75rem;
+}
+.topbar .nav-link:hover,
+.topbar .nav-link:focus-visible {
+  color: #fff;
+}
+.topbar .nav-link.active {
+  color: #fff;
+  box-shadow: inset 0 -3px 0 var(--up);
+}
+.topbar .nav-link:focus-visible,
+.topbar .navbar-toggler:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.login-slot {
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+@media (max-width: 991.98px) {
+  .topbar .nav-link.active {
+    box-shadow: inset 3px 0 0 var(--up);
+  }
+  .topbar .navbar-collapse {
+    padding-bottom: 0.75rem;
+  }
+  .login-slot {
+    display: block;
+    padding: 0.5rem 0.75rem 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
   }
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
+
+.page {
+  padding-block: 2rem 4rem;
+  max-width: 760px;
 }
-p {
+
+/* 첫 화면: 오늘 일정 */
+.today-date {
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin-bottom: 0.25rem;
+}
+.today-weekday {
+  font-weight: 400;
+  color: var(--muted);
+}
+.today-lead {
+  color: var(--muted);
+  margin-bottom: 2rem;
+}
+
+.schedule {
+  list-style: none;
+  padding: 0;
   margin: 0;
+  border-left: 2px solid var(--line);
+}
+.schedule-row,
+.schedule-now {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  column-gap: 1rem;
+  padding: 0.7rem 0 0.7rem 1.25rem;
+  position: relative;
+}
+.schedule-at {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  grid-row: span 2;
+}
+.schedule-title {
+  font-weight: 600;
+}
+.schedule-detail {
+  grid-column: 2;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.schedule-row::before {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: 1.05rem;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--line);
+}
+.schedule-row.is-done {
+  color: var(--muted);
+}
+.schedule-row.is-done .schedule-title {
+  font-weight: 400;
+}
+.schedule-row.is-done::before {
+  background: var(--line);
+}
+.schedule-row.is-todo::before {
+  border-color: var(--ink);
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+/* 지금 표시: 이 화면에서 유일하게 눈에 띄는 것 */
+.schedule-now {
+  color: var(--up);
+  padding-block: 0.35rem;
+}
+.schedule-now::before {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: 0;
+  top: 50%;
+  border-top: 2px solid var(--up);
+  z-index: 0;
+}
+.schedule-now .schedule-at,
+.schedule-now .schedule-title {
+  background: var(--paper);
+  position: relative;
+  z-index: 1;
+  justify-self: start;
+  padding-right: 0.5rem;
+  grid-row: auto;
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+/* 아직 만들지 않은 메뉴. Bootstrap의 .placeholder(로딩 상자)와 겹치지 않게 todo- 이름을 쓴다 */
+.todo-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.todo-note {
+  font-size: 1.05rem;
+}
+.todo-status {
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  margin-top: 1.5rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }
