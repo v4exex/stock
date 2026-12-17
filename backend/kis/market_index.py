@@ -13,7 +13,7 @@ DAYS_BACK = 45   # 달력일. 거래일로 한 달 남짓 (미니 차트용)
 class MarketIndex(NamedTuple):
   key: str         # 화면에서 쓰는 이름표 (우리 값)
   name: str
-  group: str       # 국내 · 미국 · 환율·변동성 (화면 묶음)
+  group: str       # 국내 · 미국 · 환율·원자재·코인 (화면 묶음)
   mrkt_div: str    # FID_COND_MRKT_DIV_CODE: U 국내 업종 · N 해외 지수 · X 환율
   iscd: str        # FID_INPUT_ISCD
 
@@ -21,11 +21,18 @@ INDICES = (
   MarketIndex('KOSPI', '코스피', '국내', 'U', '0001'),
   MarketIndex('KOSDAQ', '코스닥', '국내', 'U', '1001'),
   MarketIndex('NASDAQ', '나스닥', '미국', 'N', 'COMP'),
+  MarketIndex('NDX', '나스닥 100', '미국', 'N', 'NDX'),
   MarketIndex('SPX', 'S&P 500', '미국', 'N', 'SPX'),
   MarketIndex('DJI', '다우존스', '미국', 'N', '.DJI'),
-  MarketIndex('USDKRW', '달러 환율', '환율·변동성', 'X', 'FX@KRW'),
-  MarketIndex('VIX', 'VIX', '환율·변동성', 'N', 'VIX'),
+  MarketIndex('USDKRW', '달러 환율', '환율·원자재·코인', 'X', 'FX@KRW'),
+  MarketIndex('GOLD', '금 (달러/온스)', '환율·원자재·코인', 'N', 'NYGOLD'),   # COMEX 뉴욕 금. 한투 해외지수 마스터(frgn_code.mst)의 상품 항목
+  MarketIndex('VIX', 'VIX', '환율·원자재·코인', 'N', 'VIX'),
 )
+
+# 코스피 · 코스닥 투자자별 순매수 (시장별 투자자매매동향(일별) FHPTJ04040000). 오늘 행이 맨 앞에 온다. 대금은 백만 원 단위
+INVESTOR = ('/uapi/domestic-stock/v1/quotations/inquire-investor-daily-by-market', 'FHPTJ04040000')
+INVESTOR_MARKET = {'0001': 'KSP', '1001': 'KSQ'}
+INVESTOR_FIELDS = ('stck_bsop_date', 'prsn_ntby_tr_pbmn', 'frgn_ntby_tr_pbmn', 'orgn_ntby_tr_pbmn')
 
 # output1에서 넘길 필드 (국내 · 해외 이름이 다르다)
 DOMESTIC_FIELDS = ('bstp_nmix_prpr', 'bstp_nmix_prdy_vrss', 'bstp_nmix_prdy_ctrt', 'prdy_vrss_sign')
@@ -57,11 +64,32 @@ def parse_body(index: MarketIndex, body: dict) -> dict:
     'output2': [{'stck_bsop_date': r['stck_bsop_date'], price: r[price]} for r in reversed(daily)],
   }
 
+def investor_request(index: MarketIndex, today: date) -> tuple[str, str, dict]:
+  day = today.strftime('%Y%m%d')
+  return *INVESTOR, {
+    'FID_COND_MRKT_DIV_CODE': 'U', 'FID_INPUT_ISCD': index.iscd, 'FID_INPUT_DATE_1': day,
+    'FID_INPUT_ISCD_1': INVESTOR_MARKET[index.iscd], 'FID_INPUT_DATE_2': day, 'FID_INPUT_ISCD_2': index.iscd,
+  }
+
+def parse_investor(body: dict) -> dict | None:
+  # 가장 최근 거래일 한 행에서 개인 · 외국인 · 기관계 순매수 대금만. 없으면 None
+  rows = [r for r in body.get('output') or [] if r.get('stck_bsop_date')]
+  return {f: rows[0].get(f) for f in INVESTOR_FIELDS} if rows else None
+
+def investor_of(index: MarketIndex, today: date, get: Get) -> dict:
+  # 국내 지수에만 붙인다. 수급만 실패하면 지수는 그대로 보이고 investor_error만 담는다
+  if index.iscd not in INVESTOR_MARKET:
+    return {}
+  try:
+    return {'investor': parse_investor(get(*investor_request(index, today)))}
+  except Exception as error:
+    return {'investor_error': f'수급 조회 실패 ({error})'}
+
 def fetch_index(index: MarketIndex, today: date, get: Get = kis_get) -> dict:
   # 한 지수. 실패해도 다른 지수는 보여 줄 수 있게 오류를 글로 담는다
   head = {'key': index.key, 'name': index.name, 'group': index.group, 'mrkt_div': index.mrkt_div, 'iscd': index.iscd}
   try:
-    return {**head, **parse_body(index, get(*request_of(index, today)))}
+    return {**head, **parse_body(index, get(*request_of(index, today))), **investor_of(index, today, get)}
   except Exception as error:
     return {**head, 'error': f'조회 실패 ({error})'}
 

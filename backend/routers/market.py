@@ -1,4 +1,4 @@
-# 시장 정보 API (spec/02-대시보드-지수.md). 한투 시세 조회만 한다
+# 시장 정보 API (spec/02-대시보드-지수.md). 한투 시세 조회 + 업비트 공개 시세(비트코인)만 한다
 import time
 from typing import Callable
 
@@ -6,6 +6,7 @@ from fastapi import APIRouter
 
 from kis.market_hours import now_kst
 from kis.market_index import fetch_all
+from upbit.ticker import fetch_bitcoin
 
 router = APIRouter(prefix='/api/market', tags=['market'])
 
@@ -22,8 +23,9 @@ def make_cached(load: Callable[[], dict], seconds: float = CACHE_SECONDS, clock:
   return cached
 
 def load_indices() -> dict:
+  # 한투 지수들 뒤에 업비트 비트코인을 붙인다 (한투에 비트코인이 없다)
   now = now_kst()
-  return {'fetched_at': now.isoformat(timespec='seconds'), 'indices': fetch_all(now.date())}
+  return {'fetched_at': now.isoformat(timespec='seconds'), 'indices': [*fetch_all(now.date()), fetch_bitcoin()]}
 
 indices_cached = make_cached(load_indices)
 

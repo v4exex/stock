@@ -27,11 +27,51 @@ def test_domestic_uses_bstp_fields():
   parsed = parse_body(KOSPI, body)
   assert parsed['output1']['bstp_nmix_prdy_ctrt'] == '2.26' and parsed['output2'] == [{'stck_bsop_date': '20261217', 'bstp_nmix_prpr': '5153.66'}]
 
-def test_one_failure_does_not_hide_the_others():
+INVESTOR_BODY = {'output': [{'stck_bsop_date': '20261217', 'prsn_ntby_tr_pbmn': '-376760', 'frgn_ntby_tr_pbmn': '-482208',
+                             'orgn_ntby_tr_pbmn': '837421', 'bank_ntby_tr_pbmn': '1'},
+                            {'stck_bsop_date': '20261216', 'prsn_ntby_tr_pbmn': '5'}]}
+
+def fake_get(fail_iscd=None, fail_investor=False):
   def get(path, tr_id, params):
-    if params['FID_INPUT_ISCD'] == 'VIX':
+    if params.get('FID_INPUT_ISCD') == fail_iscd:
       raise RuntimeError('KIS 오류')
+    if tr_id == 'FHPTJ04040000':
+      if fail_investor:
+        raise RuntimeError('수급 오류')
+      return INVESTOR_BODY
     return {'output1': {}, 'output2': []}
+  return get
+
+def test_domestic_index_gets_latest_investor_flow_only():
+  item = fetch_index(KOSPI, TODAY, fake_get())
+  assert item['investor'] == {'stck_bsop_date': '20261217', 'prsn_ntby_tr_pbmn': '-376760', 'frgn_ntby_tr_pbmn': '-482208', 'orgn_ntby_tr_pbmn': '837421'}
+  assert 'investor' not in fetch_index(NASDAQ, TODAY, fake_get())
+
+def test_investor_request_uses_market_code():
+  calls = []
+  def get(path, tr_id, params):
+    calls.append((tr_id, params))
+    return INVESTOR_BODY if tr_id == 'FHPTJ04040000' else {'output1': {}, 'output2': []}
+  fetch_index(INDICES[1], TODAY, get)   # 코스닥
+  tr_id, params = calls[-1]
+  assert tr_id == 'FHPTJ04040000' and params['FID_INPUT_ISCD_1'] == 'KSQ' and params['FID_INPUT_ISCD'] == params['FID_INPUT_ISCD_2'] == '1001'
+  assert params['FID_INPUT_DATE_1'] == params['FID_INPUT_DATE_2'] == '20261217'
+
+def test_investor_failure_keeps_the_index():
+  item = fetch_index(KOSPI, TODAY, fake_get(fail_investor=True))
+  assert 'error' not in item and 'output1' in item and item['investor_error'].startswith('수급 조회 실패')
+
+def test_gold_is_listed():
+  gold = next(i for i in INDICES if i.key == 'GOLD')
+  assert (gold.mrkt_div, gold.iscd) == ('N', 'NYGOLD')
+
+def test_nasdaq_100_comes_right_after_nasdaq():
+  keys = [i.key for i in INDICES]
+  assert keys[keys.index('NASDAQ') + 1] == 'NDX'
+  assert next(i for i in INDICES if i.key == 'NDX').iscd == 'NDX'
+
+def test_one_failure_does_not_hide_the_others():
+  get = fake_get(fail_iscd='VIX')
   items = fetch_all(TODAY, get)
   assert len(items) == len(INDICES)
   vix = next(i for i in items if i['key'] == 'VIX')

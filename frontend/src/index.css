@@ -269,8 +269,67 @@ body {
   gap: 1rem;
   padding-block: 0.7rem;
 }
+.tile-wrap + .tile-wrap,
 .tile + .tile {
   border-top: 1px solid var(--line);
+}
+
+/* 투자자별 순매수 막대 (국내 지수 아래) */
+.flow {
+  list-style: none;
+  margin: -0.15rem 0 0.75rem;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+.flow-row {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr 4.75rem;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.75rem;
+}
+.flow-label {
+  color: var(--muted);
+}
+.flow-track {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.flow-track::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 1px;
+  background: var(--line);
+}
+.flow-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 3px;
+}
+.flow-bar.is-buy {
+  left: 50%;
+  background: var(--up);
+}
+.flow-bar.is-sell {
+  right: 50%;
+  background: var(--down);
+}
+.flow-value {
+  text-align: right;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.flow-note {
+  color: var(--muted);
+  font-size: 0.75rem;
+  margin: 0 0 0.75rem;
 }
 .tile-text {
   display: grid;
