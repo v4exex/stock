@@ -35,7 +35,7 @@ function Layout() {
   return (
     <>
       <header className="topbar navbar navbar-expand-lg fixed-top">
-        <div className="container-xl">
+        <div className="container-fluid wide">
           <NavLink to="/" className="navbar-brand brand" onClick={() => setOpen(false)}>
             <Logo />
           </NavLink>
@@ -50,7 +50,7 @@ function Layout() {
           </nav>
         </div>
       </header>
-      <main className="container-xl page">
+      <main className="container-fluid wide page">
         <Outlet />
       </main>
     </>

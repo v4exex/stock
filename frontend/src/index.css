@@ -126,8 +126,14 @@ body {
   }
 }
 
+/* 화면 폭: 큰 화면에서도 넓게 쓴다 (Bootstrap container-xl의 1320px 대신 1680px, 양쪽 여백은 화면에 맞춰) */
+.wide {
+  max-width: 1680px;
+  padding-inline: clamp(1rem, 2.5vw, 2.5rem);
+}
+
 .page {
-  padding-block: 2rem 4rem;
+  padding-block: 1.5rem 4rem;
 }
 
 /* 글 위주 화면(작업 로그 · 자리 화면)은 읽기 좋은 폭으로 */
@@ -236,28 +242,28 @@ body {
 /* 대시보드 */
 .dashboard {
   display: grid;
-  gap: 1.25rem;
+  gap: 1rem;
 }
 .panel {
   background: var(--panel);
-  border-radius: 20px;
-  padding: 1.5rem 1.75rem 1.25rem;
+  border-radius: 18px;
+  padding: 1rem 1.25rem 0.75rem;
 }
 .panel-head {
   display: flex;
   align-items: baseline;
   gap: 0.75rem;
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.5rem;
 }
 .panel-title {
-  font-size: 1.25rem;
+  font-size: 1.0625rem;
   font-weight: 700;
   letter-spacing: -0.02em;
   margin: 0;
 }
 .panel-meta {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
@@ -266,7 +272,7 @@ body {
   font-size: 0.875rem;
 }
 .market-state {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   color: var(--muted);
 }
@@ -284,118 +290,58 @@ body {
   vertical-align: 2px;
 }
 
-/* 지수 판: 묶음마다 한 열, 사이에 세로 구분선 */
-.market-groups {
+/* 지수 판: 칸을 촘촘한 격자로 가로로 흘린다. 넓은 화면에서 두 줄 */
+.market-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  column-gap: 1.25rem;
 }
-.market-group {
-  padding-inline: 1.25rem;
-  border-left: 1px solid var(--line);
-}
-.market-group:first-child {
-  padding-left: 0;
-  border-left: 0;
-}
-.group-name {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--muted);
-  margin: 0 0 0.25rem;
-}
-.group-note {
-  font-weight: 400;
-  margin-left: 0.4rem;
-  opacity: 0.8;
+/* 넓은 화면은 5칸씩 두 줄로 고정 (MarketPanel.jsx의 ORDER) */
+@media (min-width: 1200px) {
+  .market-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
 }
 
+/* 지수 한 칸: 차트 72px · 글자. 칸 위에 얇은 구분선 */
 .tile {
   display: grid;
-  grid-template-columns: 96px 1fr;
+  grid-template-columns: 72px minmax(0, 1fr);
   align-items: center;
-  gap: 1rem;
-  padding-block: 0.7rem;
-}
-.tile-wrap + .tile-wrap,
-.tile + .tile {
+  gap: 0.75rem;
+  padding-block: 0.6rem;
   border-top: 1px solid var(--line);
-}
-
-/* 투자자별 순매수 막대 (국내 지수 아래) */
-.flow {
-  list-style: none;
-  margin: -0.15rem 0 0.75rem;
-  padding: 0;
-  display: grid;
-  gap: 0.3rem;
-}
-.flow-row {
-  display: grid;
-  grid-template-columns: 2.75rem 1fr 4.75rem;
-  align-items: center;
-  gap: 0.6rem;
-  font-size: 0.75rem;
-}
-.flow-label {
-  color: var(--muted);
-}
-.flow-track {
-  position: relative;
-  height: 6px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.05);
-}
-.flow-track::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -2px;
-  bottom: -2px;
-  width: 1px;
-  background: var(--line);
-}
-.flow-bar {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  border-radius: 3px;
-}
-.flow-bar.is-buy {
-  left: 50%;
-  background: var(--up);
-}
-.flow-bar.is-sell {
-  right: 50%;
-  background: var(--down);
-}
-.flow-value {
-  text-align: right;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.flow-note {
-  color: var(--muted);
-  font-size: 0.75rem;
-  margin: 0 0 0.75rem;
 }
 .tile-text {
   display: grid;
-  line-height: 1.3;
+  line-height: 1.25;
+  min-width: 0;
 }
 .tile-name {
-  font-size: 0.875rem;
+  font-size: 0.75rem;
   color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile-note {
+  margin-left: 0.3rem;
+  padding: 0 0.3rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 0.625rem;
 }
 .tile-price {
-  font-size: 1.25rem;
+  font-size: 1rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
 .tile-change {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .is-up {
   color: var(--up);
@@ -407,35 +353,70 @@ body {
   color: var(--muted);
 }
 .spark {
-  width: 96px;
-  height: 44px;
+  width: 72px;
+  height: 34px;
   display: block;
 }
 .tile.is-error {
   grid-template-columns: 1fr auto;
+  min-height: 3.6rem;
 }
 .tile-error {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
 }
 
-@media (max-width: 991.98px) {
+/* 투자자별 순매수 한 줄 (국내 지수 칸 안, 칸 전체 폭) */
+.flow-line {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding-top: 0.35rem;
+  border-top: 1px dashed var(--line);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.flow-item {
+  display: inline-flex;
+  gap: 0.25rem;
+}
+.flow-label {
+  color: var(--muted);
+  font-weight: 500;
+}
+.flow-line.is-missing {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+@media (max-width: 575.98px) {
   .panel {
-    padding: 1.25rem 1.1rem 1rem;
-    border-radius: 16px;
+    padding: 0.9rem 0.9rem 0.6rem;
+    border-radius: 14px;
   }
-  .market-groups {
+  .market-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 0.75rem;
+  }
+  .tile {
     grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
   }
-  .market-group,
-  .market-group:first-child {
-    padding: 0.75rem 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--line);
+  .spark {
+    width: 100%;
+    height: 28px;
   }
-  .market-group:first-child {
-    border-top: 0;
-    padding-top: 0;
+  /* 휴대폰 칸은 좁아서 순매수를 세 줄로 */
+  .flow-line {
+    flex-direction: column;
+    gap: 0.1rem;
+  }
+  .flow-item {
+    justify-content: space-between;
   }
 }
 

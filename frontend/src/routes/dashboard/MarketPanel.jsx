@@ -1,10 +1,7 @@
 import IndexTile from './IndexTile.jsx'
-import { groupQuotes } from './quote.js'
 import { useIndices } from './useIndices.js'
 
-// 대시보드 상단: 국내 · 미국 · 환율·변동성 지수 판 (spec/02-대시보드-지수.md)
-const GROUP_NOTE = { 미국: '전일 종가' }
-
+// 대시보드 상단: 지수 칸들을 촘촘한 격자로 가로로 흘린다(넓은 화면에서 두 줄). 국내 지수 칸 안에 투자자 순매수 한 줄 (spec/02-대시보드-지수.md)
 function marketState(now = new Date()) {
   // 국내 정규장(평일 09:00~15:30, 한국 시간) 여부
   const parts = Object.fromEntries(
@@ -17,6 +14,15 @@ function marketState(now = new Date()) {
 }
 
 const timeOf = (iso) => (iso ? iso.slice(11, 16) : '')
+
+// 칸 순서 (넓은 화면에서 5칸씩 두 줄). 윗줄: 국내 · 환율 · 금 · 비트코인, 아랫줄: 미국 지수 · VIX
+// 여기에 없는 지수가 서버에 새로 생기면 맨 뒤에 붙는다
+const ORDER = ['KOSPI', 'KOSDAQ', 'USDKRW', 'GOLD', 'BTC', 'NASDAQ', 'NDX', 'SPX', 'DJI', 'VIX']
+
+const byOrder = (quotes) => {
+  const rank = (q) => (ORDER.includes(q.key) ? ORDER.indexOf(q.key) : ORDER.length)
+  return [...quotes].sort((a, b) => rank(a) - rank(b))
+}
 
 function PanelHead({ fetchedAt }) {
   const state = marketState()
@@ -36,16 +42,8 @@ function MarketPanel() {
       <PanelHead fetchedAt={fetchedAt} />
       {error && <p className="panel-error">지수를 불러오지 못했습니다: {error}. 서버(uv run fastapi dev)가 켜져 있는지 확인하세요.</p>}
       {loading && !quotes.length && <p className="panel-meta">불러오는 중…</p>}
-      <div className="market-groups">
-        {groupQuotes(quotes).map((group) => (
-          <div className="market-group" key={group.name}>
-            <h3 className="group-name">
-              {group.name}
-              {GROUP_NOTE[group.name] && <span className="group-note">{GROUP_NOTE[group.name]}</span>}
-            </h3>
-            {group.items.map((q) => <IndexTile key={q.key} quote={q} />)}
-          </div>
-        ))}
+      <div className="market-grid">
+        {byOrder(quotes).map((q) => <IndexTile key={q.key} quote={q} />)}
       </div>
     </section>
   )

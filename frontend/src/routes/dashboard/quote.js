@@ -37,10 +37,13 @@ function fromUpbit(item) {
   }
 }
 
+// 이름 옆에 작게 붙일 말: 미국 지수는 한국 시간으로 전날 밤 종가다
+const NOTE = { 미국: '전일' }
+
 export function toQuote(item) {
   if (item.error) return { ...item, ok: false }
   const values = item.source === 'upbit' ? fromUpbit(item) : fromKis(item)
-  return { key: item.key, name: item.name, group: item.group, ok: true, ...values }
+  return { key: item.key, name: item.name, group: item.group, note: NOTE[item.group], ok: true, ...values }
 }
 
 // 투자자별 순매수 (한투 대금은 백만 원 단위 → 억 원). 국내 지수에만 있다
@@ -59,17 +62,6 @@ function toFlow(investor) {
 }
 
 export const formatEok = (eok) => `${eok > 0 ? '+' : eok < 0 ? '−' : ''}${Math.round(Math.abs(eok)).toLocaleString('ko-KR')}억`
-
-// 묶음 순서는 서버가 준 순서를 따른다
-export function groupQuotes(quotes) {
-  const groups = []
-  for (const q of quotes) {
-    const g = groups.find((x) => x.name === q.group)
-    if (g) g.items.push(q)
-    else groups.push({ name: q.group, items: [q] })
-  }
-  return groups
-}
 
 const number = (value, digits) => value.toLocaleString('ko-KR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
 const MARK = { up: '+', down: '−', flat: '' }

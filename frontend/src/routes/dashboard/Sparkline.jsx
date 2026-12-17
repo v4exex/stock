@@ -1,8 +1,8 @@
 import { useId } from 'react'
 
 // 최근 일별 값을 작은 선 그래프로 (라이브러리 없이 SVG). 색은 오늘 방향(dir)을 따른다
-const W = 96
-const H = 44
+const W = 72
+const H = 34
 const PAD = 3
 
 function toPoints(values) {
