@@ -32,10 +32,24 @@ body {
   background: var(--paper);
   border-bottom: 1px solid var(--line);
 }
-.topbar .navbar-brand {
-  color: #fff;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+.topbar .brand {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  margin-right: 1.5rem;
+  border-radius: 11px;
+}
+.topbar .brand svg {
+  display: block;
+  filter: drop-shadow(0 4px 12px rgba(240, 68, 82, 0.35));
+  transition: transform 0.15s ease;
+}
+.topbar .brand:hover svg {
+  transform: scale(1.06);
+}
+.topbar .brand:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
 .topbar .navbar-toggler {
   color: #fff;

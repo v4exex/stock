@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
+import Logo from './Logo.jsx'
 import { MENU } from './menu.js'
 
 // 상단 고정 메뉴 + 본문. 메뉴는 아이폰 탭바처럼 아이콘 위 · 작은 글씨 아래, 지금 메뉴는 꽉 찬 아이콘
@@ -35,7 +36,9 @@ function Layout() {
     <>
       <header className="topbar navbar navbar-expand-lg fixed-top">
         <div className="container-xl">
-          <NavLink to="/" className="navbar-brand" onClick={() => setOpen(false)}>RN존</NavLink>
+          <NavLink to="/" className="navbar-brand brand" onClick={() => setOpen(false)}>
+            <Logo />
+          </NavLink>
           <button className="navbar-toggler" type="button" aria-label="메뉴 열기" aria-expanded={open} onClick={() => setOpen(!open)}>
             <i className={`bi ${open ? 'bi-x-lg' : 'bi-list'}`} aria-hidden="true" />
           </button>
