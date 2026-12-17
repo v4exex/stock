@@ -3,6 +3,7 @@
 from datetime import date
 
 from screening.daily_clean import drop_halted, since_last_split, split_dates
+from screening.envelope import envelope_fields
 from rn.candidate import Candidate, pick_candidate
 from rn.missed import track_missed
 from rn.state import Candle, last_touch_date, scan
@@ -35,12 +36,12 @@ def screen_stock(rows: list[Row]) -> tuple[Candidate | None, int | None, date | 
   touch = last_touch_date(candles, candidate.upper) if candidate else None
   return candidate, close, touch
 
-def alert_order(found: dict) -> tuple[int, int]:
-  # 알림 정렬 키 (7절): 상단 터치 후 경과일이 짧은 순, 같으면 시가총액이 큰 순
-  return found['days_since_touch'], -found['market_cap']
+def alert_order(found: dict) -> tuple[bool, int, int]:
+  # 알림 정렬 키: Envelope 하단 근접 종목이 먼저(rn/config.py ENVELOPE_*), 그다음 7절대로 상단 터치 후 경과일이 짧은 순, 같으면 시가총액이 큰 순
+  return not found.get('env_near', False), found['days_since_touch'], -found['market_cap']
 
 def screen_all(universe: list[dict], rows_by_code: dict[str, list[Row]], as_of: date) -> list[dict]:
-  # 유니버스 종목마다 후보를 구해 종목 정보와 붙이고, 경과일이 짧은 순(같으면 시총이 큰 순)으로 돌려준다
+  # 유니버스 종목마다 후보를 구해 종목 정보(+ Envelope 하단 근접)와 붙이고, alert_order 순으로 돌려준다
   found = []
   for stock in universe:
     rows = rows_by_code.get(stock['code'], [])
@@ -50,5 +51,6 @@ def screen_all(universe: list[dict], rows_by_code: dict[str, list[Row]], as_of: 
     if candidate:
       # limit_base: 가격제한폭(±30%)의 기준이 되는 전일 종가. 확정 일봉 기준 알림에서는 다음 거래일의 전일 종가가 곧 이 종가다
       found.append({**stock, 'close': close, 'candidate': candidate, 'touch_date': touch,
-                    'days_since_touch': (as_of - touch).days, 'limit_base': close})
+                    'days_since_touch': (as_of - touch).days, 'limit_base': close,
+                    **envelope_fields(_usable_rows(rows)[0], candidate.zone_price)})
   return sorted(found, key=alert_order)

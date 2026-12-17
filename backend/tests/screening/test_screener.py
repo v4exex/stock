@@ -1,7 +1,7 @@
 # 스크리너: 합성 일봉으로 후보 · 분할 처리 · 기준일 필터를 확인한다
 from datetime import date, timedelta
 
-from screening.screener import screen_all, screen_stock
+from screening.screener import alert_order, screen_all, screen_stock
 
 START = date(2026, 1, 1)
 
@@ -52,6 +52,24 @@ def test_screen_all_sorts_by_days_since_touch_then_market_cap():
   rows = {'OLD': old, 'SMALL': fresh, 'BIG': fresh}
   found = screen_all(universe, rows, old[-1]['stck_bsop_date'])
   assert [f['code'] for f in found] == ['BIG', 'SMALL', 'OLD']
+
+def test_screen_all_marks_envelope_near():
+  # 18일 동안 97,500 근처(상단 100,000 -4% 터치) → 83,000 · 81,000. 20일 평균 95,950 × 0.8 = 하단 76,760, 예약가 78,000은 +1.6%
+  rows = make_rows([(98000, 96500, 97500)] * 18 + [(90000, 82000, 83000), (84000, 80000, 81000)])
+  found = screen_all([{'code': 'E', 'name': 'e', 'market_cap': 5000}], {'E': rows}, rows[-1]['stck_bsop_date'])
+  assert found[0]['candidate'].zone_price == 78000
+  assert (found[0]['env_lower'], found[0]['env_near']) == (76760, True)
+
+def test_short_history_has_no_envelope():
+  rows = make_rows(FALLING)
+  found = screen_all([{'code': 'A', 'name': 'a', 'market_cap': 5000}], {'A': rows}, rows[-1]['stck_bsop_date'])
+  assert (found[0]['env_lower'], found[0]['env_near']) == (None, False)
+
+def test_envelope_near_comes_first_then_usual_order():
+  base = {'days_since_touch': 1, 'market_cap': 9000, 'env_near': False}
+  found = [{**base, 'code': 'FRESH'}, {**base, 'code': 'NEAR', 'days_since_touch': 30, 'market_cap': 1000, 'env_near': True},
+           {**base, 'code': 'OLD', 'days_since_touch': 5}]
+  assert [f['code'] for f in sorted(found, key=alert_order)] == ['NEAR', 'FRESH', 'OLD']
 
 def test_halted_today_is_skipped():
   rows = make_rows(FALLING)

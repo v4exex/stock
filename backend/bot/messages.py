@@ -60,6 +60,14 @@ def flow_lines(found: dict) -> list[str]:
   both = ['🔥 양매수 (직전 10거래일 외국인 · 기관 모두 순매수)'] if found.get('both10') else []
   return both + [f'수급 직전 {INVESTOR_FILTER_DAYS}거래일: 외국인 {_eok(pair[0])} · 기관 {_eok(pair[1])}']
 
+def envelope_lines(found: dict) -> list[str]:
+  # Envelope(20,20) 하단 근접일 때만 한 줄 (rn/config.py ENVELOPE_*). 참고 표시다
+  if not found.get('env_near'):
+    return []
+  lower = found['env_lower']
+  gap = (found['candidate'].zone_price - lower) / lower
+  return [f'📉 엔벨로프(20,20) 하단 근접: 하단 {lower:,}원 · 예약가와 {gap:+.1%}']
+
 def first_order_lines(found: dict, capital: int | None) -> list[str]:
   # 예약 매수가 기준 1차 예상 금액 · 수량. 원금(TOTAL_CAPITAL)이 없으면 보여 주지 않는다. 주문이 아니라 안내다
   if not capital:
@@ -77,6 +85,7 @@ def candidate_text(found: dict, live: bool = False, capital: int | None = None) 
     f'{price_label} {found["close"]:,}원 · 시총 {format_market_cap(found["market_cap"])}',
     f'RN선 {c.lower:,}원 (상단 {c.upper:,}원)',
     f'예약 매수가 {c.zone_price:,}원 — {_distance_text(c)}',
+    *envelope_lines(found),
     *first_order_lines(found, capital),
     *flow_lines(found),
     f'상단 -4% 터치 {found["days_since_touch"]}일 전 · 1,500억 거래대금 {found["big_volume_days"]}회',

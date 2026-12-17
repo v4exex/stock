@@ -36,6 +36,12 @@ def test_candidate_text_has_required_fields_without_disclaimer():
     assert part in text
   assert DISCLAIMER not in text
 
+def test_envelope_line_only_when_near():
+  text = candidate_text({**found(), 'env_lower': 30_000, 'env_near': True})
+  assert '📉 엔벨로프(20,20) 하단 근접: 하단 30,000원 · 예약가와 +4.0%' in text
+  assert '엔벨로프' not in candidate_text({**found(), 'env_lower': 20_000, 'env_near': False})
+  assert '엔벨로프' not in candidate_text(found())
+
 def test_below_candidate_is_marked():
   text = candidate_text(found(below=True, distance='-0.009'))
   assert '이미 매수가 아래 (예약가보다 0.9% 낮음)' in text
