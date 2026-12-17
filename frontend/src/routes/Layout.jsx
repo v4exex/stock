@@ -2,13 +2,18 @@ import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router'
 import { MENU } from './menu.js'
 
-// 상단 고정 메뉴 + 본문. 휴대폰에서는 메뉴 버튼으로 펼친다 (Bootstrap JS 없이 React 상태로)
+// 상단 고정 메뉴 + 본문. 메뉴는 아이폰 탭바처럼 아이콘 위 · 작은 글씨 아래, 지금 메뉴는 꽉 찬 아이콘
+// 휴대폰에서는 메뉴 버튼으로 펼친다 (Bootstrap JS 없이 React 상태로)
 function MenuLinks({ onPick }) {
   return MENU.map((item) => (
     <li className="nav-item" key={item.path}>
-      <NavLink to={item.path} end={item.path === '/'} className="nav-link" onClick={onPick}>
-        <i className={`bi ${item.icon} me-1`} aria-hidden="true" />
-        {item.label}
+      <NavLink to={item.path} end={item.path === '/'} className="nav-link tab" onClick={onPick}>
+        {({ isActive }) => (
+          <>
+            <i className={`bi ${isActive ? item.iconActive : item.icon} tab-icon`} aria-hidden="true" />
+            <span className="tab-label">{item.label}</span>
+          </>
+        )}
       </NavLink>
     </li>
   ))

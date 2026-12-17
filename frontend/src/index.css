@@ -42,40 +42,73 @@ body {
   border-color: rgba(255, 255, 255, 0.35);
   font-size: 1.25rem;
 }
-.topbar .nav-link {
-  color: rgba(255, 255, 255, 0.72);
-  padding-inline: 0.75rem;
+/* 메뉴 칸: 아이폰 탭바처럼 아이콘(22px) 위 · 작은 글씨(11px, 500) 아래. 지금 메뉴만 빨강 + 꽉 찬 아이콘 */
+.topbar .navbar-nav {
+  gap: 0.25rem;
 }
-.topbar .nav-link:hover,
-.topbar .nav-link:focus-visible {
-  color: #fff;
+.topbar .tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-width: 4.5rem;
+  padding: 0.4rem 0.5rem;
+  border-radius: 10px;
+  color: #8d8d99;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
-.topbar .nav-link.active {
-  color: #fff;
-  box-shadow: inset 0 -3px 0 var(--up);
+.tab-icon {
+  font-size: 1.3rem;
+  line-height: 1;
 }
-.topbar .nav-link:focus-visible,
+.tab-label {
+  font-size: 0.6875rem;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.topbar .tab:hover {
+  color: #d4d4da;
+  background: rgba(255, 255, 255, 0.04);
+}
+.topbar .tab.active {
+  color: var(--up);
+}
+.topbar .tab.active .tab-label {
+  font-weight: 600;
+}
+.topbar .tab:focus-visible,
 .topbar .navbar-toggler:focus-visible {
   outline: 2px solid #fff;
-  outline-offset: 2px;
+  outline-offset: 1px;
   box-shadow: none;
 }
 .login-slot {
-  color: rgba(255, 255, 255, 0.72);
-  font-size: 0.9rem;
+  color: #8d8d99;
+  font-size: 0.8125rem;
+  font-weight: 500;
   white-space: nowrap;
 }
+/* 휴대폰: 펼친 메뉴는 아이콘 왼쪽 · 글씨 오른쪽 한 줄씩 */
 @media (max-width: 991.98px) {
-  .topbar .nav-link.active {
-    box-shadow: inset 3px 0 0 var(--up);
+  .topbar .tab {
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 0.75rem;
+    padding: 0.65rem 0.5rem;
+  }
+  .tab-label {
+    font-size: 0.9375rem;
   }
   .topbar .navbar-collapse {
     padding-bottom: 0.75rem;
   }
   .login-slot {
     display: block;
-    padding: 0.5rem 0.75rem 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    padding: 0.75rem 0.5rem 0;
+    border-top: 1px solid var(--line);
   }
 }
 
