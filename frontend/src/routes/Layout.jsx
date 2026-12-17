@@ -8,7 +8,7 @@ import { MENU } from './menu.js'
 function MenuLinks({ onPick }) {
   return MENU.map((item) => (
     <li className="nav-item" key={item.path}>
-      <NavLink to={item.path} end={item.path === '/'} className="nav-link tab" onClick={onPick}>
+      <NavLink to={item.path} className="nav-link tab" onClick={onPick}>
         {({ isActive }) => (
           <>
             <i className={`bi ${isActive ? item.iconActive : item.icon} tab-icon`} aria-hidden="true" />
