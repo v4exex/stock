@@ -13,6 +13,8 @@ services:
   db:
     image: postgres:18
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:5433:5432"   # DBeaver SSH 터널용. 서버 안에서만 열린다
     environment:
       POSTGRES_USER: stock
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?.env에 POSTGRES_PASSWORD를 적어 주세요}
