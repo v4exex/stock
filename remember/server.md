@@ -19,13 +19,16 @@ tail -n 3 ~/logs/backup.log
 ls -lh /data/backups
 
 ## 손으로 돌리기
-bash ~/stock/server/daily_collect.sh       # 수집. 끝날 때까지 SSH 창을 닫지 않는다
-bash ~/stock/server/backup_db.sh           # 백업
+bash ~/stock/server/daily_collect.sh       # 수집. 끝날 때까지 SSH 창을 닫지 않는다. 끝나면 텔레그램으로 결과
+bash ~/stock/server/backup_db.sh           # 백업. 실패했을 때만 텔레그램
 
 ## 새 코드 반영 (개발 PC에서 git push 한 뒤)
-# 수집 중(16:30 ~ 끝날 때까지)에는 하지 않는다: 수집도 같이 끊긴다
-# 다시 켜면 그 전에 온 알림의 버튼은 동작하지 않는다
-cd ~/stock && git pull && docker compose up -d --build bot
+# 수집 중이면 멈추고, 15:55~16:05에도 멈춘다(--force로 시각 검사만 건너뜀). 끝에 봇 상태와 로그를 보여 준다
+# 다시 켜면 그 전에 온 알림의 버튼은 동작하지 않는다 → [📡 지금 후보 보기]로 새 알림
+bash ~/stock/server/deploy.sh
+
+## 텔레그램 알림 시험 (수집 · 백업 알림이 쓰는 것)
+cd ~/stock && source server/notify.sh && notify "테스트 알림"
 
 ## 새 코드 반영: DB 구조가 바뀌었을 때 (alembic/versions에 새 파일)
 cd ~/stock && git pull && bash server/backup_db.sh &&
