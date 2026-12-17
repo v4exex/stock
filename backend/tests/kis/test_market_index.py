@@ -1,7 +1,7 @@
 # 대시보드 지수(kis.market_index): 요청 모양 · 응답 정리 · 한 지수 실패. 네트워크 없음
 from datetime import date
 
-from kis.market_index import INDICES, fetch_all, fetch_index, parse_body, request_of
+from kis.market_index import INDICES, RETRIES, fetch_all, fetch_index, parse_body, polite, request_of
 
 TODAY = date(2026, 12, 17)
 KOSPI, NASDAQ = INDICES[0], INDICES[2]
@@ -72,9 +72,31 @@ def test_nasdaq_100_comes_right_after_nasdaq():
 
 def test_one_failure_does_not_hide_the_others():
   get = fake_get(fail_iscd='VIX')
-  items = fetch_all(TODAY, get)
+  items = fetch_all(TODAY, get, sleep=lambda _: None)
   assert len(items) == len(INDICES)
   vix = next(i for i in items if i['key'] == 'VIX')
   assert vix['error'].startswith('조회 실패') and 'output1' not in vix
   assert all('error' not in i for i in items if i['key'] != 'VIX')
   assert fetch_index(KOSPI, TODAY, get)['name'] == '코스피'
+
+def test_polite_retries_a_one_off_rejection_and_waits_between_calls():
+  # 한투 초당 제한으로 한 번 거절돼도 다시 시도해 성공한다
+  waits, calls = [], []
+  def get(path, tr_id, params):
+    calls.append(1)
+    if len(calls) == 1:
+      raise RuntimeError('KIS 오류 EGW00201: 초당 거래건수를 초과하였습니다')
+    return {'ok': True}
+  assert polite(get, sleep=waits.append)('/p', 'T', {}) == {'ok': True}
+  assert len(calls) == 2 and waits[0] > 0 and len(waits) == 3   # 쉬기 · 실패 뒤 더 쉬기 · 쉬기
+
+def test_polite_gives_up_after_retries():
+  calls = []
+  def get(path, tr_id, params):
+    calls.append(1)
+    raise RuntimeError('계속 실패')
+  try:
+    polite(get, sleep=lambda _: None)('/p', 'T', {})
+    assert False, '오류가 나야 한다'
+  except RuntimeError:
+    assert len(calls) == RETRIES

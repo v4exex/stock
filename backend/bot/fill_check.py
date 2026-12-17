@@ -10,8 +10,8 @@ from typing import Callable
 from sqlalchemy.orm import Session
 
 from bot.entry_store import load_unfilled_entries, mark_filled
-from bot.fill_text import fill_text, failure_text
-from bot.open_positions import with_retry
+from bot.fill_text import fill_text, failure_text, holding_line
+from bot.open_positions import fetch_holdings, with_retry
 from bot.second_text import MOCK_NOTE
 from config import settings
 from database import engine
@@ -63,13 +63,24 @@ def run_fill_check(mode: str, today: date, include_today: bool, kis: KisSession 
       mark_filled(db, entry)
   return filled, failed
 
+def holdings_by_code(kis: KisSession) -> dict[str, dict] | None:
+  # 지금 잔고(종목코드 → 한 줄). 조회에 실패하면 None: 체결 알림은 그대로 보내고 '확인하지 못함'만 붙인다
+  try:
+    return {h['pdno']: h for h in fetch_holdings(parse_account(kis.account_no), kis)}
+  except Exception:
+    return None
+
+def fill_lines(label: str, filled: list[dict], holdings: dict[str, dict] | None, live: bool) -> list[str]:
+  return [fill_text(label, e, holding_line(e['pdno'], holdings, live)) for e in filled]
+
 def make_live_check(mode: str) -> Callable[[bool], str | None]:
-  # 봇이 부르는 모양: include_today를 받아 보낼 알림 글(없으면 None)을 돌려준다
+  # 봇이 부르는 모양: include_today를 받아 보낼 알림 글(없으면 None)을 돌려준다. 체결이 있으면 지금 보유 여부를 함께 적는다
   def check(include_today: bool) -> str | None:
     kis = trading_session(mode)
     filled, failed = run_fill_check(mode, now_kst().date(), include_today, kis)
+    holdings = holdings_by_code(kis) if filled else {}
     note = [MOCK_NOTE] if filled and mode == 'mock' else []
-    lines = [fill_text(kis.label, e) for e in filled] + note + ([failure_text(kis.label, failed)] if failed else [])
+    lines = fill_lines(kis.label, filled, holdings, mode == 'live') + note + ([failure_text(kis.label, failed)] if failed else [])
     return '\n\n'.join(lines) or None
   return check
 

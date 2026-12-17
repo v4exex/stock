@@ -1,6 +1,7 @@
 # 대시보드 상단 지수 (spec/02-대시보드-지수.md): 국내 업종 · 해외 지수 · 환율의 현재값과 최근 한 달 일별 값
 # 국내는 국내주식업종기간별시세(FHKUP03500100), 해외 지수 · 환율은 해외주식 종목_지수_환율기간별시세(FHKST03030100)
 # 두 API 모두 output1(현재) + output2(일별)를 준다. 필드 이름은 API가 준 그대로 넘긴다 (국내 bstp_nmix_* · 해외 ovrs_nmix_*)
+import time
 from datetime import date, timedelta
 from typing import Callable, NamedTuple
 
@@ -9,6 +10,24 @@ from kis.client import kis_get
 DOMESTIC = ('/uapi/domestic-stock/v1/quotations/inquire-daily-indexchartprice', 'FHKUP03500100')
 OVERSEAS = ('/uapi/overseas-price/v1/quotations/inquire-daily-chartprice', 'FHKST03030100')
 DAYS_BACK = 45   # 달력일. 거래일로 한 달 남짓 (미니 차트용)
+
+# 한투 초당 호출 제한: 같은 앱 키를 서버 봇과 함께 쓰므로 연달아 부르면 가끔 한 건이 거절된다 (collect/universe.py와 같은 방식)
+CALL_INTERVAL = 0.12   # 호출 사이 쉬는 초
+RETRIES = 3
+RETRY_WAIT = 0.5       # 실패하면 0.5초 · 1초 쉬고 다시
+
+def polite(get: Callable, sleep: Callable[[float], None] = time.sleep) -> Callable:
+  # 호출마다 잠깐 쉬고, 실패하면 간격을 늘려 다시 시도한다. 마지막 시도도 실패하면 오류를 던진다
+  def call(path: str, tr_id: str, params: dict) -> dict:
+    for attempt in range(RETRIES):
+      sleep(CALL_INTERVAL)
+      try:
+        return get(path, tr_id, params)
+      except Exception:
+        if attempt == RETRIES - 1:
+          raise
+        sleep(RETRY_WAIT * (attempt + 1))
+  return call
 
 class MarketIndex(NamedTuple):
   key: str         # 화면에서 쓰는 이름표 (우리 값)
@@ -93,5 +112,7 @@ def fetch_index(index: MarketIndex, today: date, get: Get = kis_get) -> dict:
   except Exception as error:
     return {**head, 'error': f'조회 실패 ({error})'}
 
-def fetch_all(today: date, get: Get = kis_get) -> list[dict]:
-  return [fetch_index(index, today, get) for index in INDICES]
+def fetch_all(today: date, get: Get = kis_get, sleep: Callable[[float], None] = time.sleep) -> list[dict]:
+  # 모든 지수. 한투 호출은 polite로 감싸 초당 제한에 걸려도 다시 시도한다
+  call = polite(get, sleep)
+  return [fetch_index(index, today, call) for index in INDICES]

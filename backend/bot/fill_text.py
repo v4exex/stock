@@ -13,10 +13,22 @@ def deviation_tag(entry: dict) -> str:
   gap = deviation(entry)
   return '' if abs(gap) <= TOLERANCE else f' ⚠️ 계획 대비 {gap:+.0%}'
 
-def fill_text(label: str, entry: dict) -> str:
+def holding_line(code: str, holdings: dict[str, dict] | None, live: bool) -> str:
+  # 체결 알림 아래 '지금 보유' 한 줄. 같은 날 사고 판 종목이 보유 중처럼 읽히지 않게 한다
+  # holdings: 종목코드 → 한투 잔고 한 줄(hldg_qty · pchs_avg_pric). None이면 잔고 조회 실패. 2차 예약은 실전에서만 건다
+  if holdings is None:
+    return '지금 보유: 확인하지 못함 (한투 앱에서 확인해 주세요)'
+  held = holdings.get(code)
+  if not held:
+    return '지금 보유: 없음 (전량 매도)' + (' — 2차 예약은 걸지 않습니다' if live else '')
+  qty, avg = int(held.get('hldg_qty', 0)), float(held.get('pchs_avg_pric', 0))
+  return f'지금 보유: {qty:,}주 · 평단 {avg:,.0f}원' + (' — 16:00에 2차 예약' if live else '')
+
+def fill_text(label: str, entry: dict, holding: str | None = None) -> str:
   qty, amt = entry['tot_ccld_qty'], entry['tot_ccld_amt']
-  return (f"✅ [{label}] 1차 체결\n{entry['prdt_name']} ({entry['pdno']}) {qty:,}주 @{amt // qty:,}원 (금액 {amt:,}원)\n"
+  text = (f"✅ [{label}] 1차 체결\n{entry['prdt_name']} ({entry['pdno']}) {qty:,}주 @{amt // qty:,}원 (금액 {amt:,}원)\n"
           f"주문 {entry['ord_qty']:,}주 @{entry['ord_unpr']:,}원 · 주문일 {entry['ord_dt']} · 주문번호 {entry['odno']}")
+  return f'{text}\n{holding}' if holding else text
 
 def failure_text(label: str, failed: list[tuple[dict, Exception]]) -> str:
   lines = [f"· {e['pdno']} 주문번호 {e['odno']} ({error})" for e, error in failed]
