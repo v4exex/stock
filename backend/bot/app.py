@@ -14,7 +14,8 @@ from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from bot.auto_cancel import auto_cancel_loop, make_live_check
-from bot.candidate_alert import candidate_alert_loop, live_messages, make_live, make_morning, room_for_new
+from bot.candidate_alert import candidate_alert_loop, describe_alert, live_messages, make_live, make_morning, room_for_new
+from bot.job_log import recorded
 from bot.expiry_alert import EXPIRY_AT, make_expiry_check
 from bot.fill_check import make_live_check as make_fill_check
 from bot.fill_watch import daily_loop, fill_check_loop, in_order
@@ -111,10 +112,13 @@ if __name__ == '__main__':
     raise SystemExit('.env에 TELEGRAM_BOT_TOKEN과 TELEGRAM_CHAT_ID가 필요합니다')
   print('봇을 시작합니다. 끄려면 Ctrl+C')
   # 주문이 켜져 있을 때(live · mock)만 자동 취소를 돌린다. off면 우리가 낸 주문이 없다
+  # 반복 작업은 모두 작업 기록(job_runs, bot.job_log.recorded)을 남긴다. 1분마다 도는 자동 취소 · 체결 알림은 알릴 글이 있을 때만
   ordering = settings.TRADING_MODE in ('live', 'mock')
+  mode = settings.TRADING_MODE
   build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL,
-            auto_cancel_check=make_live_check() if ordering else None,
-            fill_check=make_fill_check(settings.TRADING_MODE) if ordering else None,
-            second_check=in_order(live_cancel_check, live_second_check) if settings.TRADING_MODE == 'live' else None,
-            expiry_check=make_expiry_check(settings.TRADING_MODE) if ordering else None,
-            candidate_alerts=(make_morning(settings.TOTAL_CAPITAL, fetch_held_codes), make_live(settings.TOTAL_CAPITAL, fetch_held_codes))).run_polling()
+            auto_cancel_check=recorded('auto_cancel', make_live_check(), only_when=bool) if ordering else None,
+            fill_check=recorded('fill_check', make_fill_check(mode)) if ordering else None,
+            second_check=recorded('second_orders', in_order(live_cancel_check, live_second_check)) if mode == 'live' else None,
+            expiry_check=recorded('expiry', make_expiry_check(mode)) if ordering else None,
+            candidate_alerts=(recorded('morning_candidates', make_morning(settings.TOTAL_CAPITAL, fetch_held_codes), describe=describe_alert),
+                              recorded('live_candidates', make_live(settings.TOTAL_CAPITAL, fetch_held_codes), describe=describe_alert))).run_polling()

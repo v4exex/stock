@@ -91,3 +91,13 @@ def test_loop_waits_for_four_times_a_day():
   except asyncio.CancelledError:
     pass
   assert waits == [40, 120, 240, 360]   # 08:40 · 10 · 12 · 14시
+
+
+def test_describe_alert_for_job_log():
+  from bot.candidate_alert import NO_DATA_TEXT, Alert, describe_alert
+  from bot.messages import Message
+  ok = Alert(None, [Message('☀️ 12-17 아침 후보 (12-16 마감 기준)\n후보 3개 (수급 필터로 1개 제외)', [])])
+  stale = Alert(None, [Message('☀️ 아침 후보\n후보 2개\n⚠️ 일봉이 12-12까지만 있습니다', [])])
+  assert describe_alert(ok) == (True, '후보 3개 (수급 필터로 1개 제외)')
+  assert describe_alert(stale) == (False, '⚠️ 일봉이 12-12까지만 있습니다')
+  assert describe_alert(None) == (True, NO_DATA_TEXT)

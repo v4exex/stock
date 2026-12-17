@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # DB를 HDD에 덤프하고 오래된 자동 백업을 지운다 (cron이 부른다: server/crontab)
-# 실패했을 때만 텔레그램으로 알린다 (성공은 매일이라 알리지 않는다. 로그: ~/logs/backup.log)
+# 실패했을 때만 텔레그램으로 알린다 (성공은 매일이라 알리지 않는다. 로그: ~/logs/backup.log). 작업 기록(job_runs)에는 성공 · 실패 모두 남긴다
 # 손으로 돌리기: bash ~/stock/server/backup_db.sh
 # 지우는 것은 이 스크립트가 만든 daily_*.dump뿐이다. 손으로 넣은 stock_*.dump는 건드리지 않는다
 set -euo pipefail
@@ -18,6 +18,7 @@ finish() {
   rm -f "$tmp"
   if [ "$code" -ne 0 ]; then
     notify "❌ [서버] DB 백업 실패 ($(date '+%m-%d %H:%M'), 종료 코드 $code). 로그: ~/logs/backup.log"
+    record_job backup fail "실패 (종료 코드 $code)"
   fi
 }
 trap finish EXIT
@@ -36,4 +37,7 @@ mv "$tmp" "$file"
 
 # 새 백업이 성공했을 때만 여기까지 온다
 find "$DIR" -maxdepth 1 -name 'daily_*.dump' | sort -r | tail -n "+$((KEEP + 1))" | xargs -r -d '\n' rm -f --
-echo "$(date '+%F %T') 백업 성공: $file ($(du -h "$file" | cut -f1))"
+size="$(du -h "$file" | cut -f1)"
+echo "$(date '+%F %T') 백업 성공: $file ($size)"
+# 텔레그램은 실패만 알리지만, 작업 기록에는 성공도 남긴다 (웹 작업 로그의 ✅)
+record_job backup ok "$(basename "$file") ($size)"

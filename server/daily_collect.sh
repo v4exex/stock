@@ -12,6 +12,7 @@ exec 9>"${TMPDIR:-/tmp}/stock_collect.lock"
 if ! flock -n 9; then
   echo "$(date '+%F %T') 앞 수집이 아직 돌고 있어 건너뜀"
   notify "⚠️ [서버] $day 수집 건너뜀: 앞 수집이 아직 돌고 있습니다"
+  record_job collect fail "건너뜀: 앞 수집이 아직 돌고 있음"
   exit 1
 fi
 
@@ -27,9 +28,12 @@ echo "$(date '+%F %T') 수집 끝 (종료 코드 $code)"
 result="$(grep '^끝\. 실패:' "$out" | tail -n 1 || true)"
 if [ -z "$result" ]; then
   notify "❌ [서버] $day 수집이 끝까지 돌지 않았습니다 (종료 코드 $code). docker compose ps 로 봇 컨테이너를 확인하세요"
+  record_job collect fail "끝까지 돌지 않음 (종료 코드 $code)"
 elif [ "$code" -eq 0 ]; then
   notify "✅ [서버] $day 수집 끝 — ${result#끝. }"
+  record_job collect ok "${result#끝. }"
 else
   notify "⚠️ [서버] $day 수집 끝 — ${result#끝. }. 로그: ~/logs/collect.log"
+  record_job collect fail "${result#끝. }"
 fi
 exit "$code"

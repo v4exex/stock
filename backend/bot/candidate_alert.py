@@ -62,6 +62,16 @@ class Alert(NamedTuple):
 
 Compute = Callable[[], Alert | None]   # 보낼 것이 없으면 None
 
+def describe_alert(alert: Alert | None) -> tuple[bool, str | None]:
+  # 작업 기록(bot.job_log)용 한 줄: 요약 메시지에 ⚠️ 줄(일봉이 밀림 등)이 있으면 실패로, 없으면 '후보 N개 …' 줄
+  if alert is None:
+    return True, NO_DATA_TEXT
+  lines = alert.messages[0].text.splitlines()
+  warnings = [line for line in lines if line.startswith('⚠️')]
+  if warnings:
+    return False, warnings[0]
+  return True, lines[1] if len(lines) > 1 else lines[0]
+
 def make_morning(capital: int | None, count_held: Callable[[], set[str]], screen: Callable[[], Screened] = screen_confirmed,
                  now: Callable[[], datetime] = now_kst) -> Compute:
   def compute() -> Alert:

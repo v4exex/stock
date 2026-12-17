@@ -45,9 +45,16 @@ def safe_save(save: Save, row: dict) -> None:
   except Exception as error:
     print(f'작업 기록 저장 실패 ({row["job"]}): {error}', flush=True)
 
+def describe_text(result: object) -> tuple[bool, str | None]:
+  # 기본 요약: 결과가 글이면 ⚠️ · ❌로 시작하는지와 첫 줄. 글이 아니면(없음 등) 성공 · 요약 없음
+  text = result if isinstance(result, str) else None
+  return not is_failure(text), summary_of(text)
+
 def recorded(job: str, fn: Callable[..., T], save: Save | None = None, now: Callable[[], datetime] = now_kst,
-             only_when: Callable[[T], bool] | None = None) -> Callable[..., T]:
+             only_when: Callable[[T], bool] | None = None,
+             describe: Callable[[T], tuple[bool, str | None]] = describe_text) -> Callable[..., T]:
   # fn을 실행하고 한 줄 남긴다. only_when이 있으면 그 조건(예: 알릴 글이 있을 때)일 때만 남긴다. 예외는 남긴 뒤 그대로 다시 던진다
+  # describe: 결과 → (성공 여부, 한 줄 요약). 글이 아닌 결과(후보 알림 등)는 따로 넘긴다
   save = save or save_run
   def wrapped(*args, **kwargs) -> T:
     started = now()
@@ -57,8 +64,8 @@ def recorded(job: str, fn: Callable[..., T], save: Save | None = None, now: Call
       safe_save(save, run_row(job, started, now(), False, f'오류: {error}'[:SUMMARY_LIMIT]))
       raise
     if only_when is None or only_when(result):
-      text = result if isinstance(result, str) else None
-      safe_save(save, run_row(job, started, now(), not is_failure(text), summary_of(text)))
+      ok, summary = describe(result)
+      safe_save(save, run_row(job, started, now(), ok, summary[:SUMMARY_LIMIT] if summary else None))
     return result
   return wrapped
 

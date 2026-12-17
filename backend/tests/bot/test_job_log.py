@@ -52,3 +52,9 @@ def test_save_failure_does_not_break_the_job():
 def test_unknown_job_name_is_rejected():
   with pytest.raises(ValueError):
     run_row('없는작업', T0, T0, True, None)
+
+def test_describe_turns_any_result_into_a_row():
+  rows = []
+  recorded('morning_candidates', lambda: {'found': 3}, save=rows.append, now=clock(),
+           describe=lambda result: (True, f"후보 {result['found']}개"))()
+  assert (rows[0]['ok'], rows[0]['summary']) == (True, '후보 3개')

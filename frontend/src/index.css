@@ -288,6 +288,28 @@ body {
   color: var(--muted);
   font-size: 0.9rem;
 }
+/* 작업 기록 결과 (✅ 성공 · ❌ 실패 · ⚪ 기록 없음 · 🔔 알림 건수) */
+.schedule-result {
+  grid-column: 2;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.schedule-result.is-ok {
+  color: #3ddc97;
+}
+.schedule-result.is-fail {
+  color: var(--up);
+}
+.schedule-result.is-none {
+  color: var(--muted);
+}
+.schedule-result.is-count {
+  color: #f5b544;
+}
 .schedule-row::before {
   content: '';
   position: absolute;

@@ -1,8 +1,17 @@
 # 라우터가 함께 쓰는 의존성. 로그인 확인: Authorization: Bearer <토큰> 에서 역할(admin · guest)을 꺼낸다
+from typing import Iterator
+
 from fastapi import Depends, Header, HTTPException
+from sqlalchemy.orm import Session
 
 from auth.token import TokenError, read_token
 from config import settings
+from database import engine
+
+def get_db() -> Iterator[Session]:
+  # 요청 하나에 DB 세션 하나. 끝나면 닫는다
+  with Session(engine) as db:
+    yield db
 
 def bearer_token(authorization: str | None) -> str | None:
   if not authorization or not authorization.lower().startswith('bearer '):
