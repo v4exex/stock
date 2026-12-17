@@ -1,7 +1,7 @@
 # 텔레그램 봇 (본인 chat_id에만 반응). 사용: uv run python -m bot.app  (켜 두는 동안만 버튼이 동작한다, 끄려면 Ctrl+C)
 #   /start            하단에 [📡 지금 후보 보기] 상시 버튼을 띄운다
 #   /now 또는 그 버튼  장중 현재가 기준 후보를 다시 계산해 종목별로 보낸다 (오늘 봉은 저장하지 않는다)
-# 켜 두는 동안 장중 1분마다: 보유가 3종목에 차면 체결되지 않은 새 종목의 매수 주문을 자동 취소하고 알린다 (bot.auto_cancel)
+# 켜 두는 동안 장중 1분마다: 체결 수량이 늘어난 주문을 알리고(bot.fill_alert), 보유가 3종목에 차면 체결되지 않은 새 종목의 매수 주문을 자동 취소하고 알린다 (bot.auto_cancel)
 # 평일 15:45(와 켤 때) 1차 주문의 체결을 확인해 기록하고 알린다 (bot.fill_watch · bot.fill_check)
 # 실전이면 평일 16:00(와 켤 때) 전부 판 종목의 2차 예약을 취소하고(bot.second_cancel), 체결된 종목의 2차 예약을 버튼 없이 걸고 알린다 (bot.second_order)
 # 평일 08:40 만기가 된 보유 종목을 알린다 (bot.expiry_alert)
@@ -74,7 +74,7 @@ def make_post_init(chat_id: int, auto_cancel_check: Callable[[], str | None] | N
     await register_commands(app)
     send = lambda text: app.bot.send_message(chat_id=chat_id, text=text)
     if auto_cancel_check:
-      app.bot_data['auto_cancel_task'] = asyncio.create_task(auto_cancel_loop(send, auto_cancel_check))
+      app.bot_data['auto_cancel_task'] = asyncio.create_task(auto_cancel_loop(send, auto_cancel_check, check_at_start=True))
     if fill_check:
       app.bot_data['fill_check_task'] = asyncio.create_task(fill_check_loop(send, fill_check, second_check=second_check))
     if expiry_check:
