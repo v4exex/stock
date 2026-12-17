@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from models import RnEntry, RnSecondOrder
 from rn.config import HOLD_DAYS_CHOICES
 
-ENTRY_COLUMNS = ('ord_dt', 'odno', 'pdno', 'zone_price', 'hold_days', 'filled_dt', 'tot_ccld_amt')
+ENTRY_COLUMNS = ('ord_dt', 'odno', 'pdno', 'zone_price', 'hold_days', 'filled_dt', 'tot_ccld_qty', 'tot_ccld_amt')
 SECOND_COLUMNS = ('ord_dt', 'odno', 'drop_pct', 'ord_rsvn_qty', 'ord_rsvn_unpr', 'rsvn_ord_rcit_dt', 'rsvn_ord_seq')
 
 def _is_row(key: dict):

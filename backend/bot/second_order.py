@@ -33,6 +33,10 @@ def is_ready(now: datetime) -> bool:
   # 예약을 걸어도 되는 시각. 접수 시간이라도 배치가 도는 15:40~16:00은 피한다
   return is_resv_open(now) and not RESV_OPEN <= now.astimezone(KST).time() < SECOND_AT
 
+def first_fill_price(entry: dict) -> int:
+  # 2차 가격의 기준 = 1차의 실제 평균 체결가 (체결금액 ÷ 체결수량, 내림). 예약가(zone_price)와 다르게 체결돼도 1차 대비 -17 · -20 · -23%
+  return entry['tot_ccld_amt'] // entry['tot_ccld_qty']
+
 def second_rows(entry: dict, reserved: set[tuple[date, str, int]], today: date) -> list[dict]:
   # 이 1차 체결에 아직 걸지 않은 예약 행들. 허용 기간(체결일 + 보유일/2)이 지났으면 없다
   end = min(second_buy_deadline(entry['filled_dt'], entry['hold_days']), today + timedelta(days=MAX_RESV_DAYS))
@@ -40,7 +44,7 @@ def second_rows(entry: dict, reserved: set[tuple[date, str, int]], today: date) 
     return []
   return [{'ord_dt': entry['ord_dt'], 'odno': entry['odno'], 'drop_pct': o.drop_pct, 'ord_rsvn_qty': o.quantity, 'ord_rsvn_unpr': o.price,
            'rsvn_end_dt': end, 'rsvn_ord_rcit_dt': today}
-          for o in plan_second_split(entry['zone_price'], entry['tot_ccld_amt']) if (entry['ord_dt'], entry['odno'], o.drop_pct) not in reserved]
+          for o in plan_second_split(first_fill_price(entry), entry['tot_ccld_amt']) if (entry['ord_dt'], entry['odno'], o.drop_pct) not in reserved]
 
 def reserve(code: str, row: dict, io: Io) -> Result:
   order = (code, row['ord_rsvn_qty'], row['ord_rsvn_unpr'], row['rsvn_end_dt'])

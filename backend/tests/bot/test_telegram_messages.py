@@ -64,7 +64,7 @@ def test_price_change_text_shows_floor_gap_quantity_and_second_price_note():
   plan = plan_order(31_200, 1_000_000)
   text = price_change_text(31_200, 31_200, Decimal(31234), plan)
   for part in ('입력 가격 31,234원 → 호가 단위로 내림 31,200원', '원래 예약가 31,200원 대비 +0.0%', '수량 32주 · 금액 998,400원',
-               '2차 매수가는 원래 기준가 기준이라 바뀌지 않습니다.'):
+               '2차 매수가는 1차 실제 체결가 기준입니다.'):
     assert part in text
 
 def test_price_change_text_for_skip_and_reduced_cases():

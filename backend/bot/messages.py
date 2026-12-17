@@ -104,7 +104,7 @@ def build_messages(found: list[dict], as_of: date, live: bool = False, can_order
   ]
 
 def price_change_text(zone_price: int, price: int, floored_from, plan) -> str:
-  # 가격을 바꾼 뒤 확인받는 메시지 (12절). 2차 가격은 원래 기준가 zone_price 기준이라 바뀌지 않는다 (9절)
+  # 가격을 바꾼 뒤 확인받는 메시지 (12절). 2차 가격은 1차의 실제 체결가 기준이다 (9절)
   gap = (price - zone_price) / zone_price
   lines = [
     f'입력 가격 {floored_from:,}원 → 호가 단위로 내림 {price:,}원' if floored_from is not None else f'주문 가격 {price:,}원',
@@ -116,7 +116,7 @@ def price_change_text(zone_price: int, price: int, floored_from, plan) -> str:
     lines.append(f'수량 {plan.quantity:,}주 · 금액 {plan.amount:,}원')
     if plan.reduced:
       lines.append('(주문 가능 현금이 모자라 목표 금액보다 줄였습니다)')
-  lines.append('2차 매수가는 원래 기준가 기준이라 바뀌지 않습니다.')
+  lines.append('2차 매수가는 1차 실제 체결가 기준입니다.')
   return '\n'.join(lines)
 
 def confirm_buttons(code: str, as_of: date, can_confirm: bool = True) -> list[list[Button]]:
