@@ -68,9 +68,16 @@ def reserve(code: str, row: dict, io: Io) -> Result:
     return row, 'unsaved', seq
   return row, 'accepted', seq
 
+def latest_per_code(entries: list[dict]) -> list[dict]:
+  # 같은 종목에 1차 기록이 여럿이면(팔고 다시 산 경우) 가장 나중에 체결된 하나만 쓴다. 이전 기록으로 2차를 또 걸면 같은 종목에 예약이 겹친다
+  latest: dict[str, dict] = {}
+  for entry in sorted(entries, key=lambda e: (e['filled_dt'], e['ord_dt'], e['odno'])):
+    latest[entry['pdno']] = entry
+  return list(latest.values())
+
 def reserve_all(label: str, entries: list[dict], reserved: set, names: dict[str, str], today: date, io: Io) -> list[str]:
   # names: 지금 보유한 종목 {코드: 이름}. 종목마다 알림 글 하나. 새로 걸 것이 없으면 글도 없다
-  held = [(e, second_rows(e, reserved, today)) for e in entries if e['pdno'] in names]
+  held = [(e, second_rows(e, reserved, today)) for e in latest_per_code(entries) if e['pdno'] in names]
   return [second_text(label, e, names[e['pdno']], [reserve(e['pdno'], row, io) for row in rows]) for e, rows in held if rows]
 
 def _in_db(work: Callable, *args) -> None:

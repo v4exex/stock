@@ -11,7 +11,7 @@ from rn.order_plan import first_buy_amount, plan_order
 from rn.price_input import check_price_input, price_limits
 from bot.send_candidates import to_markup
 from bot.messages import Message, confirm_buttons, parse_callback, price_change_text
-from bot.place import live_first_order
+from bot.place import SAVE_FAILED_TEXT, UNKNOWN_PREFIX, live_first_order
 
 WAIT_PRICE, CONFIRM = range(2)
 NO_INFO_TEXT = '이 알림의 정보가 없습니다 (봇을 다시 켰거나 오래된 알림입니다). /now로 다시 조회해 주세요.'
@@ -38,14 +38,15 @@ def reset_text(found: dict) -> str:
 PlaceOrder = Callable[[dict, date, int, int], str]   # (알림 정보, 기준일, 가격, 수량) → 결과 글
 
 async def send_order(bot_data: dict, place_order: PlaceOrder, found: dict, day: date, price: int, qty: int) -> str:
-  # 같은 (종목, 기준일)을 두 번 보내지 않는다. 주문이 나가지 않은 경우(검사 거절 · KIS 거절)에만 다시 누를 수 있게 푼다
+  # 같은 (종목, 기준일)을 보내는 중에 또 보내지 않는다 (버튼을 연달아 누르는 경우). 끝난 뒤에는 풀어서 DB · 한투의 보유 · 미체결 검사(bot/place.py)에 맡긴다
+  # 단, 접수 여부를 모르거나 기록 저장에 실패한 경우는 풀지 않는다 (다시 누르면 중복 주문이 될 수 있다)
   key = (found['code'], day)
   ordering = bot_data.setdefault('ordering', set())
   if key in ordering:
     return DUPLICATE_TEXT
   ordering.add(key)
   text = await asyncio.to_thread(place_order, found, day, price, qty)
-  if text.startswith(('주문하지 않았습니다', '주문이 거절')):   # 보유 한도로 막힌 경우도 여기 들어온다
+  if not text.startswith(UNKNOWN_PREFIX) and SAVE_FAILED_TEXT not in text:
     ordering.discard(key)
   return text
 

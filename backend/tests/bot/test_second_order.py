@@ -36,6 +36,14 @@ def test_prices_follow_actual_fill_price_not_zone_price():
   rows = second_rows({**ENTRY, 'tot_ccld_qty': 3, 'tot_ccld_amt': 36_000}, set(), TODAY)
   assert [(r['drop_pct'], r['ord_rsvn_unpr'], r['ord_rsvn_qty']) for r in rows] == [(17, 9_960, 2), (20, 9_600, 3), (23, 9_240, 2)]
 
+def test_only_latest_entry_of_a_stock_gets_second_orders():
+  # 같은 종목을 팔고 다시 산 경우: 이전 기록(0000122)은 건너뛰고 나중 기록(0000123)에만 건다
+  older = {**ENTRY, 'odno': '0000122', 'filled_dt': date(2026, 12, 15), 'ord_dt': date(2026, 12, 15)}
+  log = []
+  run(log, entries=(older, ENTRY))
+  assert [item[0] for item in log].count('place') == 3
+  assert {item[1] for item in log if item[0] == 'save'} == {8_630, 8_320, 8_000}
+
 def test_end_date_counts_from_fill_day_and_expired_entry_has_no_rows():
   assert second_rows({**ENTRY, 'filled_dt': date(2026, 12, 14)}, set(), TODAY)[0]['rsvn_end_dt'] == date(2027, 1, 13)
   assert second_rows({**ENTRY, 'filled_dt': date(2026, 11, 16)}, set(), TODAY) == []

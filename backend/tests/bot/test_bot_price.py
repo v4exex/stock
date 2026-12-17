@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 from telegram.ext import ConversationHandler
 
+from bot.place import SAVE_FAILED_TEXT
 from bot.price import (CANCEL_TEXT, CONFIRM, DUPLICATE_TEXT, NO_CAPITAL_TEXT, NO_INFO_TEXT, ORDERING_TEXT, WAIT_PRICE,
                        build_price_handlers, make_price_flow, remember_sent)
 from rn.candidate import Candidate
@@ -139,20 +140,29 @@ def test_order_button_ignores_unknown_alert_missing_capital_and_other_chat():
   assert order_click(place, chat=999)[0].sent == []
   assert place.calls == []
 
-def test_order_button_pressed_twice_orders_once():
-  place = FakePlace('✅ 접수')
+def test_order_button_pressed_twice_orders_once_when_result_unknown():
+  place = FakePlace('주문 결과를 확인하지 못했습니다 (시간 초과). 확인 전에 다시 주문하지 마세요.')
   _, _, context = order_click(place)
   message, _, _ = order_click(place, context=context)
   assert message.sent[-1][0] == DUPLICATE_TEXT and len(place.calls) == 1
 
-def test_order_button_can_retry_after_refusal_but_not_after_accept():
+def test_order_button_can_retry_after_refusal_and_after_accept():
+  # 접수 뒤의 중복은 bot/place.py가 보유 · 미체결로 막는다. 여기서는 보내는 중일 때만 막는다
   context = make_context()
   assert order_click(FakePlace('주문하지 않았습니다: 사유'), context=context)[2] is context
   retry = FakePlace('✅ 접수')
   order_click(retry, context=context)
   assert len(retry.calls) == 1
   order_click(retry, context=context)
-  assert len(retry.calls) == 1
+  assert len(retry.calls) == 2
+
+def test_order_button_stays_blocked_when_result_unknown_or_save_failed():
+  for text in ('주문 결과를 확인하지 못했습니다 (시간 초과). 한투 앱에서 확인', f'✅ 접수\n{SAVE_FAILED_TEXT}'):
+    context = make_context()
+    first = FakePlace(text)
+    order_click(first, context=context)
+    order_click(first, context=context)
+    assert len(first.calls) == 1, text
 
 def test_remember_sent_keys_by_code_and_day():
   bot_data = {}

@@ -12,10 +12,15 @@ FOUND = {'code': '251270', 'name': '넷마블', 'candidate': Candidate(30000, 50
 KIS = SimpleNamespace(label='모의투자', account_no='12345678-01', post=lambda *a: {})
 
 class Calls:
-  def __init__(self, place_error=None, save_error=None, placed=(), held_codes=(), open_error=None):
+  def __init__(self, place_error=None, save_error=None, placed=(), held_codes=(), open_error=None, pending_codes=(), pending_error=None):
     self.place_error, self.save_error, self.placed = place_error, save_error, set(placed)
     self.held_codes, self.open_error = set(held_codes), open_error
+    self.pending_codes, self.pending_error = set(pending_codes), pending_error
     self.placed_calls, self.saved = [], []
+  def has_pending(self, code):
+    if self.pending_error:
+      raise self.pending_error
+    return code in self.pending_codes
   def count_held(self):
     if self.open_error:
       raise self.open_error
@@ -32,7 +37,8 @@ class Calls:
 
 def order(calls, *, price=31200, qty=64, mode='mock', capital=CAPITAL, as_of=DAY, kis=KIS):
   return first_order(FOUND, as_of, price, qty, mode=mode, capital=capital, today=DAY, kis=kis,
-                     load_placed=lambda: calls.placed, save=calls.save, count_held=calls.count_held, place=calls.place)
+                     load_placed=lambda: calls.placed, save=calls.save, count_held=calls.count_held,
+                     has_pending=calls.has_pending, place=calls.place)
 
 def test_three_open_positions_refuse_a_new_order():
   calls = Calls(held_codes={'111111', '222222', '333333'})
@@ -69,9 +75,28 @@ def test_guard_refusals_do_not_order():
     assert text.startswith('주문하지 않았습니다') and word in text, (kwargs, text)
     assert calls.placed_calls == [] and calls.saved == []
 
-def test_already_placed_alert_is_refused():
-  calls = Calls(placed={('251270', DAY, 'first')})
+def test_already_placed_alert_is_refused_while_the_stock_is_held():
+  calls = Calls(placed={('251270', DAY, 'first')}, held_codes={'251270'})
   assert '이미 1차 주문을 냈습니다' in order(calls) and calls.placed_calls == []
+
+PLACED = {('251270', DAY, 'first')}
+
+def test_same_alert_can_order_again_when_not_held_and_nothing_pending():
+  # 같은 알림으로 샀다가 전량 매도했거나 주문이 취소된 경우
+  calls = Calls(placed=PLACED)
+  assert '접수되었습니다' in order(calls) and len(calls.placed_calls) == 1
+
+def test_same_alert_stays_blocked_while_held_or_pending_or_unknown():
+  for kwargs in ({'held_codes': {'251270'}}, {'pending_codes': {'251270'}}, {'open_error': RuntimeError('한투 오류')},
+                 {'pending_error': RuntimeError('한투 오류')}):
+    calls = Calls(placed=PLACED, **kwargs)
+    text = order(calls)
+    assert calls.placed_calls == [], (kwargs, text)
+    assert '이미 1차 주문을 냈습니다' in text or text.startswith('주문하지 않았습니다'), (kwargs, text)
+
+def test_pending_order_of_another_stock_does_not_block():
+  calls = Calls(placed=PLACED, pending_codes={'111111'}, held_codes={'222222'})
+  assert '접수되었습니다' in order(calls)
 
 def test_bad_account_number_is_refused_in_korean():
   calls = Calls()
