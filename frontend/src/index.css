@@ -100,10 +100,102 @@ body {
   box-shadow: none;
 }
 .login-slot {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
   color: #8d8d99;
   font-size: 0.8125rem;
   font-weight: 500;
   white-space: nowrap;
+}
+.logout {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: none;
+  color: #8d8d99;
+  font-size: 0.75rem;
+  padding: 0.2rem 0.6rem;
+}
+.logout:hover {
+  color: var(--ink);
+  border-color: #4a4a55;
+}
+
+/* 로그인 화면 */
+.login {
+  min-height: 100svh;
+  margin-top: calc(-1 * var(--topbar-h));
+  display: grid;
+  place-items: center;
+  padding: 1.5rem;
+}
+.login-card {
+  width: min(100%, 360px);
+  display: grid;
+  gap: 0.75rem;
+  justify-items: stretch;
+  background: var(--panel);
+  border-radius: 20px;
+  padding: 2rem 1.75rem 1.75rem;
+}
+.login-card svg {
+  justify-self: center;
+}
+.login-title {
+  text-align: center;
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0.25rem 0 0.5rem;
+}
+.login-roles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 12px;
+  background: var(--paper);
+}
+.login-role {
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 0.45rem 0;
+}
+.login-role.is-active {
+  background: var(--panel);
+  color: var(--ink);
+}
+.login-label {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin-top: 0.25rem;
+}
+.login-input {
+  background: var(--paper);
+  border-color: var(--line);
+}
+.login-error {
+  color: var(--up);
+  font-size: 0.8125rem;
+  margin: 0;
+}
+.login-submit {
+  background: var(--up);
+  color: #fff;
+  font-weight: 700;
+  border: 0;
+  padding: 0.6rem;
+  border-radius: 12px;
+}
+.login-submit:hover {
+  background: #ff5a66;
+  color: #fff;
+}
+.login-submit:disabled {
+  background: #4a2a30;
+  color: #9a8a8d;
 }
 /* 휴대폰: 펼친 메뉴는 아이콘 왼쪽 · 글씨 오른쪽 한 줄씩 */
 @media (max-width: 991.98px) {

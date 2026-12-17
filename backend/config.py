@@ -22,6 +22,12 @@ class Settings(BaseSettings):
 
   TRADING_MODE: str = 'off'             # 'off'(기본, 주문을 내지 않는다) · 'mock'(모의투자 주문) · 'live'(실전 주문 허용). 실수로 주문이 나가지 않게 .env에서 직접 바꿔야 한다
 
+  # 웹 로그인 (spec/04-로그인.md). 비밀번호는 해시로만 둔다: uv run python -m auth.password 로 만든다
+  AUTH_SECRET: str | None = None          # 토큰 서명 키 (32자 이상 아무 글자). 바꾸면 모두 다시 로그인해야 한다
+  ADMIN_PASSWORD_HASH: str | None = None  # admin 비밀번호 해시 (scrypt$…)
+  GUEST_PASSWORD_HASH: str | None = None  # guest 비밀번호 해시. 비우면 guest 로그인을 막는다
+  AUTH_TOKEN_DAYS: int = 7                # 로그인 유지 기간 (일)
+
   @field_validator('TRADING_MODE', mode='before')
   @classmethod
   def normalize_mode(cls, value):
@@ -31,7 +37,8 @@ class Settings(BaseSettings):
     return mode
 
   @field_validator('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'TOTAL_CAPITAL', 'DART_API_KEY', 'KIS_ACCOUNT_NO',
-                   'KIS_MOCK_APP_KEY', 'KIS_MOCK_APP_SECRET', 'KIS_MOCK_ACCOUNT_NO', 'TOSS_CLIENT_ID', 'TOSS_CLIENT_SECRET', mode='before')
+                   'KIS_MOCK_APP_KEY', 'KIS_MOCK_APP_SECRET', 'KIS_MOCK_ACCOUNT_NO', 'TOSS_CLIENT_ID', 'TOSS_CLIENT_SECRET',
+                   'AUTH_SECRET', 'ADMIN_PASSWORD_HASH', 'GUEST_PASSWORD_HASH', mode='before')
   @classmethod
   def blank_is_none(cls, value):
     # .env에 `TELEGRAM_CHAT_ID=`처럼 비워 둔 줄은 설정 안 함으로 본다

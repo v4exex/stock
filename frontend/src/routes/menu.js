@@ -1,9 +1,9 @@
 // 상단 메뉴 목록 (spec/01-화면뼈대.md). 메뉴를 늘리거나 순서를 바꿀 때는 여기만 고친다
 // icon: 평소 선 아이콘, iconActive: 지금 보고 있는 메뉴의 꽉 찬 아이콘 (아이폰 탭바 방식, bootstrap-icons의 -fill 짝)
-// note: 아직 만들지 않은 화면에 보여 줄 한 줄 설명
+// note: 아직 만들지 않은 화면에 보여 줄 한 줄 설명. adminOnly: admin에게만 보이는 메뉴 (guest는 알림만 빼고 모두 본다)
 // 첫 화면(대시보드, '/')은 메뉴 칸 없이 왼쪽 로고를 눌러 간다 (Layout.jsx · App.jsx)
 export const MENU = [
-  { path: '/alerts', label: '알림', icon: 'bi-bell', iconActive: 'bi-bell-fill', note: '텔레그램으로 보낸 후보 · 체결 · 2차 예약 · 만기 알림을 모아 봅니다.' },
+  { path: '/alerts', label: '알림', icon: 'bi-bell', iconActive: 'bi-bell-fill', adminOnly: true, note: '텔레그램으로 보낸 후보 · 체결 · 2차 예약 · 만기 알림을 모아 봅니다.' },
   { path: '/account', label: '계좌·주문', icon: 'bi-wallet', iconActive: 'bi-wallet-fill', note: '보유 종목과 주문 · 기간예약 내역을 보고, 매도와 취소를 합니다. 매수는 텔레그램에서만 합니다.' },
   { path: '/ai', label: 'AI 분석', icon: 'bi-chat-square-text', iconActive: 'bi-chat-square-text-fill', note: '종목을 꺼내면 오늘 오르거나 내린 이유 · 악재 경고 · 우리 기법 관점(후보 · 보유 · 2차 예약)을 요약하고, 이어서 AI와 이야기합니다.' },
   { path: '/chart', label: '차트', icon: 'bi-bar-chart', iconActive: 'bi-bar-chart-fill', note: '종목 일봉 위에 기법의 선과 예약 매수가를 그립니다 (지금은 RN선, 기법이 늘면 함께). 후보 · 추천 목록에서 종목을 누르면 /chart/종목코드로 옵니다.' },

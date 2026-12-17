@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router'
 import Layout from './routes/Layout.jsx'
 import Home from './routes/Home.jsx'
 import Jobs from './routes/Jobs.jsx'
+import Login from './routes/Login.jsx'
 import Placeholder from './routes/Placeholder.jsx'
 import { MENU } from './routes/menu.js'
 
@@ -12,6 +13,7 @@ const PAGES = { '/jobs': Jobs }
 function App() {
   return (
     <Routes>
+      <Route path="/login" element={<Login />} />
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
         {MENU.map(({ path }) => {

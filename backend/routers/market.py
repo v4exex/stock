@@ -2,13 +2,14 @@
 import time
 from typing import Callable
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 
+from deps import current_role
 from kis.market_hours import now_kst
 from kis.market_index import fetch_all
 from upbit.ticker import fetch_bitcoin
 
-router = APIRouter(prefix='/api/market', tags=['market'])
+router = APIRouter(prefix='/api/market', tags=['market'], dependencies=[Depends(current_role)])   # 로그인한 사람만 (admin · guest)
 
 CACHE_SECONDS = 60   # 대시보드를 열 때마다 한투를 7번 부르지 않게 잠깐 기억한다
 
