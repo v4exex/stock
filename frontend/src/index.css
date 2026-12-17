@@ -420,6 +420,51 @@ body {
   }
 }
 
+/* 대시보드 아래 탭: 토스처럼 글씨 탭 + 지금 탭 밑줄 */
+.tabs {
+  display: flex;
+  gap: 1.25rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 1rem;
+  overflow-x: auto;
+}
+.tabs-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.25rem 0 0.7rem;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: inset 0 -2px 0 transparent;
+  transition: color 0.15s ease, box-shadow 0.15s ease;
+}
+.tabs-item:hover {
+  color: var(--ink);
+}
+.tabs-item.is-active {
+  color: var(--ink);
+  box-shadow: inset 0 -2px 0 var(--ink);
+}
+.tabs-item:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.tabs-panel {
+  min-height: 9rem;
+}
+.tabs-note {
+  margin-bottom: 0.35rem;
+}
+.tabs-status {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  margin-top: 0.75rem;
+}
+
 /* 아직 만들지 않은 메뉴. Bootstrap의 .placeholder(로딩 상자)와 겹치지 않게 todo- 이름을 쓴다 */
 .todo-title {
   font-size: 1.75rem;

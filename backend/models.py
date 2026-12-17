@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Date, ForeignKeyConstraint, Integer, Numeric, String, Text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKeyConstraint, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -134,3 +134,16 @@ class RnSecondOrder(Base):
   tot_ccld_qty: Mapped[int | None] = mapped_column(BigInteger, comment='알림을 보낸 누적 체결 수량 (주). KIS 응답 TOT_CCLD_QTY. 이 값보다 늘었을 때만 새로 알린다')
   tot_ccld_amt: Mapped[int | None] = mapped_column(BigInteger, comment='알림을 보낸 누적 체결 금액 (원). KIS 응답 TOT_CCLD_AMT')
   cncl_ord_dt: Mapped[date | None] = mapped_column(Date, comment='취소 주문 일자. KIS 예약주문조회 응답 CNCL_ORD_DT. 비어 있으면 취소하지 않음')
+
+class JobRun(Base):
+  # 봇 · 서버 작업 실행 기록: 실행 한 번에 한 줄 (spec/03-작업기록.md). 작업 로그 화면에 성공 · 실패를 보여 주는 데 쓴다
+  # 한투 값이 아니라 우리 값만 있는 테이블이다. 1분마다 도는 작업(자동 취소 · 체결 알림)은 알릴 것이 있었거나 실패했을 때만 남긴다
+  __tablename__ = 'job_runs'
+  __table_args__ = {'comment': '봇 · 서버 작업 실행 기록 (실행 한 번에 한 줄). 작업 로그의 성공 · 실패 표시용'}
+
+  id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True, comment='일련번호')
+  job: Mapped[str] = mapped_column(String(40), index=True, comment='작업 이름 (bot/job_log.py의 JOBS 키. 예: fill_check · second_orders · collect · backup)')
+  started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, comment='시작 시각 (한국 시간)')
+  finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), comment='끝난 시각')
+  ok: Mapped[bool] = mapped_column(Boolean, comment='성공 여부. 예외가 났거나 결과 글이 ⚠️ · ❌로 시작하면 실패')
+  summary: Mapped[str | None] = mapped_column(Text, comment='한 줄 요약 (결과 글의 첫 줄 또는 오류). 알릴 것이 없으면 비어 있다')
