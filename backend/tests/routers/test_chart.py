@@ -1,0 +1,55 @@
+# /api/chart/{code}: 일봉 · RN 후보 선 · 사다리. DB · 한투 없음 (load_daily · stock_names를 바꿔 끼운다)
+from datetime import date, timedelta
+
+from fastapi.testclient import TestClient
+
+import routers.chart as chart
+from deps import get_db
+from main import app
+from tests.routers.auth_helpers import auth_header, use_test_auth
+
+client = TestClient(app)
+START = date(2026, 1, 1)
+
+def rows_of(bars):
+  # (고가, 저가, 종가) → 일봉 행. 시가는 종가와 같게
+  out, prev = [], None
+  for i, (high, low, close) in enumerate(bars):
+    out.append({'stck_shrn_iscd': '009150', 'stck_bsop_date': START + timedelta(days=i), 'stck_oprc': close, 'stck_hgpr': high,
+                'stck_lwpr': low, 'stck_clpr': close, 'acml_vol': 1000, 'prdy_vrss': 0 if prev is None else close - prev})
+    prev = close
+  return out
+
+# 100,000선 -4% 터치 뒤 83,000으로 → 75,000선 후보, 예약가 78,000
+FALLING = rows_of([(97000, 90000, 95000), (90000, 82000, 83000)])
+
+def test_chart_has_rows_rn_candidate_and_ladder():
+  c = chart.chart_of('009150', FALLING, days=250)
+  assert [r['stck_bsop_date'] for r in c['rows']] == ['2026-01-01', '2026-01-02']
+  assert set(c['rows'][0]) == set(chart.ROW_FIELDS)
+  assert (c['rn']['lower'], c['rn']['upper'], c['rn']['zone_price'], c['rn']['second_price']) == (75000, 100000, 78000, 62400)
+  assert c['ladder'] == []   # 범위(82,000~97,000) 안에 RN선이 없다 (범위 밖 선은 넣지 않는다)
+  wide = chart.chart_of('009150', rows_of([(160000, 140000, 150000), (110000, 70000, 80000)]), days=250)
+  assert wide['ladder'] == [75000, 100000, 150000]
+
+def test_days_keeps_only_recent_rows_but_rn_uses_all():
+  c = chart.chart_of('009150', FALLING, days=1)
+  assert len(c['rows']) == 1 and c['rn']['lower'] == 75000
+
+def test_no_candidate_is_none():
+  assert chart.chart_of('009150', rows_of([(90000, 85000, 86000), (88000, 84000, 87000)]), days=250)['rn'] is None
+
+def test_endpoint_needs_login_and_checks_code(monkeypatch):
+  use_test_auth(monkeypatch)
+  app.dependency_overrides[get_db] = lambda: None
+  monkeypatch.setattr(chart, 'load_daily', lambda db, code: FALLING if code == '009150' else [])
+  monkeypatch.setattr(chart, 'name_of', lambda code: '삼성전기')
+  try:
+    ok = client.get('/api/chart/009150', headers=auth_header('guest'))
+    assert ok.status_code == 200 and ok.json()['name'] == '삼성전기'
+    assert client.get('/api/chart/009150').status_code == 401
+    assert client.get('/api/chart/abc', headers=auth_header('admin')).status_code == 400
+    missing = client.get('/api/chart/000000', headers=auth_header('admin'))
+    assert missing.status_code == 404 and '일봉이 없습니다' in missing.json()['detail']
+  finally:
+    app.dependency_overrides.clear()
