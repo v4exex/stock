@@ -76,6 +76,26 @@ body {
   font-size: 1.3rem;
   line-height: 1;
 }
+/* 메뉴 아이콘 오른쪽 위 숫자 (새 알림) */
+.tab-icon-wrap {
+  position: relative;
+  display: inline-flex;
+}
+.tab-badge {
+  position: absolute;
+  top: -0.45rem;
+  right: -0.7rem;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--up);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1.1rem;
+  text-align: center;
+}
 .tab-label {
   font-size: 0.6875rem;
   font-weight: 500;
@@ -775,4 +795,58 @@ body {
   * {
     transition: none !important;
   }
+}
+
+/* 알림 화면 (/alerts): 최신순 카드. 새 알림은 왼쪽 띠, 누를 수 있는 알림은 손가락 커서 */
+.alert-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  max-width: 760px;
+}
+.alert-item {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 3px solid transparent;
+  border-radius: 10px;
+  background: var(--panel);
+}
+.alert-item.is-new {
+  border-left-color: var(--up);
+}
+.alert-item.is-link {
+  cursor: pointer;
+}
+.alert-item.is-link:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+.alert-head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.alert-kind {
+  font-weight: 600;
+}
+.alert-item.is-failure .alert-kind {
+  color: #ffb020;
+}
+.alert-new {
+  color: var(--up);
+  font-weight: 700;
+}
+.alert-go {
+  margin-left: auto;
+}
+.alert-text {
+  margin: 0;
+  white-space: pre-wrap;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }

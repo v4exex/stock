@@ -14,7 +14,7 @@ from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from bot.auto_cancel import auto_cancel_loop, make_live_check
-from bot.candidate_alert import candidate_alert_loop, describe_alert, live_messages, make_live, make_morning, room_for_new
+from bot.candidate_alert import candidate_alert_loop, describe_alert, live_messages, make_live, make_morning, new_alerted, room_for_new
 from bot.job_log import recorded
 from bot.expiry_alert import EXPIRY_AT, make_expiry_check
 from bot.fill_check import make_live_check as make_fill_check
@@ -27,6 +27,7 @@ from config import settings
 from kis.market_hours import now_kst
 from screening.service import Screened, screen_live
 from bot.send_candidates import to_markup
+from bot.alert_log import with_alert, with_message_alert
 from bot.messages import Message
 
 NOW_BUTTON = '📡 지금 후보 보기'
@@ -73,15 +74,16 @@ def make_post_init(chat_id: int, auto_cancel_check: Callable[[], str | None] | N
   # 봇이 켜질 때 명령 목록을 등록하고, 확인 함수가 있으면 반복 작업을 띄운다: 장중 자동 취소(1분), 마감 뒤 체결 확인 · 2차 예약(하루 한 번), 아침 만기 알림(하루 한 번), 1차 후보 알림(하루 네 번)
   async def post_init(app: Application) -> None:
     await register_commands(app)
+    # 자동 알림은 보낸 뒤 같은 글을 웹 알림(alerts)에도 남긴다 (bot/alert_log.py)
     send = lambda text: app.bot.send_message(chat_id=chat_id, text=text)
     if auto_cancel_check:
-      app.bot_data['auto_cancel_task'] = asyncio.create_task(auto_cancel_loop(send, auto_cancel_check, check_at_start=True))
+      app.bot_data['auto_cancel_task'] = asyncio.create_task(auto_cancel_loop(with_alert(send, 'trade'), auto_cancel_check, check_at_start=True))
     if fill_check:
-      app.bot_data['fill_check_task'] = asyncio.create_task(fill_check_loop(send, fill_check, second_check=second_check))
+      app.bot_data['fill_check_task'] = asyncio.create_task(fill_check_loop(with_alert(send, 'trade'), fill_check, second_check=second_check))
     if expiry_check:
-      app.bot_data['expiry_task'] = asyncio.create_task(daily_loop(send, expiry_check, EXPIRY_AT, now_kst, asyncio.sleep))
+      app.bot_data['expiry_task'] = asyncio.create_task(daily_loop(with_alert(send, 'expiry'), expiry_check, EXPIRY_AT, now_kst, asyncio.sleep))
     if candidate_alerts:
-      send_message = lambda m: app.bot.send_message(chat_id=chat_id, text=m.text, reply_markup=to_markup(m))
+      send_message = with_message_alert(lambda m: app.bot.send_message(chat_id=chat_id, text=m.text, reply_markup=to_markup(m)), 'candidates')
       app.bot_data['candidate_task'] = asyncio.create_task(candidate_alert_loop(app.bot_data, send_message, *candidate_alerts))
   return post_init
 
@@ -115,10 +117,11 @@ if __name__ == '__main__':
   # 반복 작업은 모두 작업 기록(job_runs, bot.job_log.recorded)을 남긴다. 1분마다 도는 자동 취소 · 체결 알림은 알릴 글이 있을 때만
   ordering = settings.TRADING_MODE in ('live', 'mock')
   mode = settings.TRADING_MODE
+  alerted = new_alerted()   # 오늘 알린 후보 종목: 장중 알림은 새 후보만 (candidate_alert.py)
   build_app(settings.TELEGRAM_BOT_TOKEN, settings.TELEGRAM_CHAT_ID, capital=settings.TOTAL_CAPITAL,
             auto_cancel_check=recorded('auto_cancel', make_live_check(), only_when=bool) if ordering else None,
             fill_check=recorded('fill_check', make_fill_check(mode)) if ordering else None,
             second_check=recorded('second_orders', in_order(live_cancel_check, live_second_check)) if mode == 'live' else None,
             expiry_check=recorded('expiry', make_expiry_check(mode)) if ordering else None,
-            candidate_alerts=(recorded('morning_candidates', make_morning(settings.TOTAL_CAPITAL, fetch_held_codes), describe=describe_alert),
-                              recorded('live_candidates', make_live(settings.TOTAL_CAPITAL, fetch_held_codes), describe=describe_alert))).run_polling()
+            candidate_alerts=(recorded('morning_candidates', make_morning(settings.TOTAL_CAPITAL, fetch_held_codes, alerted=alerted), describe=describe_alert),
+                              recorded('live_candidates', make_live(settings.TOTAL_CAPITAL, fetch_held_codes, alerted=alerted), describe=describe_alert))).run_polling()

@@ -3,7 +3,7 @@ import asyncio
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 
-from bot.candidate_alert import (FAILED_TEXT, FULL_TEXT, candidate_alert_loop, make_live, make_morning, morning_messages, repeat_at,
+from bot.candidate_alert import (FAILED_TEXT, FULL_TEXT, candidate_alert_loop, describe_alert, make_live, make_morning, morning_messages, new_alerted, repeat_at,
                                  send_alert, stale_notes)
 from bot.messages import parse_callback
 from kis.market_hours import KST
@@ -101,3 +101,27 @@ def test_describe_alert_for_job_log():
   assert describe_alert(ok) == (True, '후보 3개 (수급 필터로 1개 제외)')
   assert describe_alert(stale) == (False, '⚠️ 일봉이 12-12까지만 있습니다')
   assert describe_alert(None) == (True, NO_DATA_TEXT)
+
+def other() -> dict:
+  return {**found(), 'code': '000660', 'name': 'SK하이닉스'}
+
+def test_live_sends_only_new_candidates_after_morning():
+  alerted = new_alerted()
+  now = lambda: at(16, 10)
+  morning_alert = make_morning(None, lambda: set(), screen=lambda: Screened(YESTERDAY, [], [found()]), now=lambda: at(16, 8, 40), alerted=alerted)
+  same = make_live(None, lambda: set(), screen=lambda: Screened(TODAY, [], [found()]), now=now, alerted=alerted)
+  more = make_live(None, lambda: set(), screen=lambda: Screened(TODAY, [], [found(), other()]), now=now, alerted=alerted)
+  assert len(run_alert(morning_alert)[0]) == 2   # 요약 + 삼성전자
+  sent, bot_data = run_alert(same)
+  assert sent == [] and describe_alert(same()) == (True, '새 후보 없음')
+  assert ('005930', TODAY) in bot_data['sent']   # 버튼용 기억은 전체 결과로 남는다
+  sent, _ = run_alert(more)
+  assert len(sent) == 2 and 'SK하이닉스' in sent[1].text and '새 후보만' in sent[0].text
+  assert run_alert(more)[0] == []   # 12시: SK하이닉스도 이미 알렸다
+
+def test_alerted_resets_next_day():
+  alerted = new_alerted()
+  live_on = lambda day: make_live(None, lambda: set(), screen=lambda: Screened(TODAY, [], [found()]), now=lambda: at(day, 10), alerted=alerted)
+  assert len(run_alert(live_on(16))[0]) == 2
+  assert run_alert(live_on(16))[0] == []
+  assert len(run_alert(live_on(17))[0]) == 2

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 서버에서 매일 장 마감 뒤 수집을 돌린다 (cron이 부른다: server/crontab). 봇 컨테이너가 켜져 있어야 한다
-# 끝나면 성공이든 실패든 텔레그램으로 알린다 (실패한 단계 이름은 collect.run_all의 마지막 줄 "끝. 실패: ..."에서 읽는다)
+# 실패했을 때만 텔레그램으로 알린다(웹 알림에도 남는다). 성공은 작업 로그(job_runs)에만 남긴다 [사용자, 2026-12-18]
+# 실패한 단계 이름은 collect.run_all의 마지막 줄 "끝. 실패: ..."에서 읽는다
 # 손으로 돌리기: bash ~/stock/server/daily_collect.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,7 +31,6 @@ if [ -z "$result" ]; then
   notify "❌ [서버] $day 수집이 끝까지 돌지 않았습니다 (종료 코드 $code). docker compose ps 로 봇 컨테이너를 확인하세요"
   record_job collect fail "끝까지 돌지 않음 (종료 코드 $code)"
 elif [ "$code" -eq 0 ]; then
-  notify "✅ [서버] $day 수집 끝 — ${result#끝. }"
   record_job collect ok "${result#끝. }"
 else
   notify "⚠️ [서버] $day 수집 끝 — ${result#끝. }. 로그: ~/logs/collect.log"

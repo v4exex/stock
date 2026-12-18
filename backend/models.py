@@ -147,6 +147,18 @@ class TradeExecution(Base):
   strategy: Mapped[str | None] = mapped_column(String(20), comment='어느 기법의 매매인가: rn · (나중에 다른 기법). 모르면 비어 있다')
   how: Mapped[str | None] = mapped_column(String(10), comment='기법을 어떻게 알았나: bot(봇 주문번호) · inferred(종목 · 날짜 · 가격으로 추정) · manual(사용자가 지정)')
 
+class Alert(Base):
+  # 웹 알림 화면(/alerts)에 모아 볼 알림: 봇 · 서버가 텔레그램으로 보낸 것 중 "행동이 필요하거나 문제가 생긴 것"만 같은 글로 남긴다 [사용자, 2026-12-18]
+  # 정상 완료(수집 · 백업 등)는 남기지 않는다(작업 로그 job_runs에 있다). 읽음은 브라우저가 마지막으로 본 id로 센다
+  __tablename__ = 'alerts'
+  __table_args__ = {'comment': '웹 알림 (후보 요약 · 체결 · 2차 예약 · 자동 취소 · 만기 · 실패). 텔레그램과 같은 글'}
+
+  id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True, comment='일련번호 (클수록 최근. 안 읽은 개수를 셀 때 쓴다)')
+  created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), comment='보낸 시각')
+  kind: Mapped[str] = mapped_column(String(20), comment='candidates(후보 요약) · trade(체결 · 2차 예약 · 자동 취소) · expiry(보유 만기) · failure(실패 · 경고)')
+  text: Mapped[str] = mapped_column(Text, comment='텔레그램으로 보낸 글 그대로')
+  link: Mapped[str | None] = mapped_column(String(100), comment='눌렀을 때 갈 화면 (예: /chart/005930 · /jobs · /). 없으면 이동 없음')
+
 class RnEntry(Base):
   # RN존 1차 주문 기록: 1차 주문 한 건당 한 줄 (rn기법.md 12절). KIS가 모르는 정보(어느 선에서 샀는지 · 보유기간)와 낸 주문의 값을 남긴다
   # 컬럼 이름은 KIS 주문 요청 · 응답 이름 그대로(pdno · ord_dt · odno · ord_qty · ord_unpr). 이름이 없는 칸(account_type · as_of · rn_lower · rn_upper · zone_price · hold_days · filled_dt)만 우리 값이다

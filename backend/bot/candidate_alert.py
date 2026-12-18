@@ -19,6 +19,25 @@ LIVE_AT = (time(10), time(12), time(14))
 FULL_TEXT = f'보유가 이미 {MAX_POSITIONS}종목이라 새 주문 버튼은 없습니다'
 NO_DATA_TEXT = '오늘 장중 데이터가 없습니다 (휴장이거나 장 시작 전)'
 FAILED_TEXT = '⚠️ 1차 후보 자동 알림을 만들지 못했습니다. [📡 지금 후보 보기]로 다시 조회해 주세요.'
+NEW_ONLY_TEXT = '(오늘 앞선 알림에 없던 새 후보만 보냅니다. 전체는 [📡 지금 후보 보기])'
+NONE_NEW_TEXT = '새 후보 없음'
+
+# 오늘 이미 알린 후보 종목 [사용자, 2026-12-18]: 장중(10 · 12 · 14시) 알림은 08:40 · 앞선 장중 알림에 없던 종목이 있을 때만 보낸다
+# { 'day': 날짜, 'codes': 종목코드 집합 }. 봇을 켤 때 하나 만들어 아침 · 장중 알림이 같이 쓴다 (봇을 다시 켜면 비워진다)
+def new_alerted() -> dict:
+  return {'day': None, 'codes': set()}
+
+def seen_today(alerted: dict, today: date) -> set[str]:
+  if alerted['day'] != today:
+    alerted.update(day=today, codes=set())
+  return alerted['codes']
+
+def only_new(result: Screened, alerted: dict, today: date) -> Screened:
+  # 오늘 알리지 않은 종목만 남기고, 남긴 종목을 알린 것으로 적는다
+  seen = seen_today(alerted, today)
+  new = [f for f in result.found if f['code'] not in seen]
+  seen.update(f['code'] for f in new)
+  return result._replace(found=new)
 
 def room_for_new(count_held: Callable[[], set[str]]) -> bool:
   # 새 1차 주문 자리가 있는가. 조회에 실패하면 버튼은 남긴다 (누르는 순간 주문 쪽에서 다시 확인해 막는다)
@@ -66,6 +85,8 @@ def describe_alert(alert: Alert | None) -> tuple[bool, str | None]:
   # 작업 기록(bot.job_log)용 한 줄: 요약 메시지에 ⚠️ 줄(일봉이 밀림 등)이 있으면 실패로, 없으면 '후보 N개 …' 줄
   if alert is None:
     return True, NO_DATA_TEXT
+  if not alert.messages:
+    return True, NONE_NEW_TEXT
   lines = alert.messages[0].text.splitlines()
   warnings = [line for line in lines if line.startswith('⚠️')]
   if warnings:
@@ -73,17 +94,29 @@ def describe_alert(alert: Alert | None) -> tuple[bool, str | None]:
   return True, lines[1] if len(lines) > 1 else lines[0]
 
 def make_morning(capital: int | None, count_held: Callable[[], set[str]], screen: Callable[[], Screened] = screen_confirmed,
-                 now: Callable[[], datetime] = now_kst) -> Compute:
+                 now: Callable[[], datetime] = now_kst, alerted: dict | None = None) -> Compute:
+  # 아침 알림은 후보 전부를 보내고, 보낸 종목을 오늘 알린 것으로 적는다
   def compute() -> Alert:
     result, today = screen(), now().date()
+    if alerted is not None:
+      only_new(result, alerted, today)
     return Alert(result._replace(as_of=today), morning_messages(result, today, capital, room_for_new(count_held)))
   return compute
 
-def make_live(capital: int | None, count_held: Callable[[], set[str]], screen: Callable[[], Screened | None] = screen_live) -> Compute:
-  # 장중 데이터가 없으면(공휴일) 조용히 넘어간다
+def make_live(capital: int | None, count_held: Callable[[], set[str]], screen: Callable[[], Screened | None] = screen_live,
+              now: Callable[[], datetime] = now_kst, alerted: dict | None = None) -> Compute:
+  # 장중 데이터가 없으면(공휴일) 조용히 넘어간다. alerted가 있으면 오늘 알리지 않은 새 후보만 보내고, 없으면 아무것도 보내지 않는다
+  # 버튼이 쓰는 기억(remember_sent)은 전체 결과로 남긴다: 아침 알림의 버튼을 장중에 눌러도 찾을 수 있게
   def compute() -> Alert | None:
     result = screen()
-    return None if result is None else Alert(result, live_messages(result, capital, room_for_new(count_held)))
+    if result is None:
+      return None
+    if alerted is None:
+      return Alert(result, live_messages(result, capital, room_for_new(count_held)))
+    new = only_new(result, alerted, now().date())
+    if not new.found:
+      return Alert(result, [])
+    return Alert(result, with_notes(live_messages(new, capital, room_for_new(count_held)), [NEW_ONLY_TEXT]))
   return compute
 
 async def send_alert(bot_data: dict, send: Callable, compute: Compute) -> None:
