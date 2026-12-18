@@ -6,7 +6,7 @@ agy가 한 일을 요약해 쌓는다. **새 기록은 맨 위에.** 모양은 `
 - 누가 시켰나: 사용자
 - 한 일 · 바꾼 파일: 코드 변경 없음 (`collect/news_store.py` · `server/weekly_bigkinds.sh` · `.gitignore` 기준으로 설명)
 - 정한 것 · 이유: 로컬 테스트 파일(`[특징주]20261209~20261218.xlsx`)은 `.gitignore` 대상이라 서버로 올라가지 않으며, 일요일 실행분(`[특징주]20261211~20261220.xlsx`)과 기간이 겹쳐도 `uq_news_source_item`(`source`, `source_id`, `stck_shrn_iscd`) UPSERT로 중복 없이 처리되고 `weekly_bigkinds.sh`가 성공 파일을 `processed/`로 옮김을 안내
-- 남은 문제: 없음 (로컬 `inbox/[특징주]20261209~20261218.xlsx`는 사용자가 삭제 완료. 서버에는 `.gitignore`로 인해 해당 테스트 파일이 없음을 안내)
+- 남은 문제: 없음 (로컬 `inbox/[특징주]20261209~20261218.xlsx`는 사용자가 삭제 완료. 서버에는 `.gitignore`로 인해 해당 테스트 파일이 없으며, 서버 호스트에 `uv`·`crawl` 그룹·Chromium(`--with-deps`)·`.env.bigkinds`(`chmod 600`)·`crontab` 설치가 필요함을 안내)
 - 관련 문서: `spec/06-테마재료.md`, `backend/collect/news_store.py`, `server/weekly_bigkinds.sh`
 
 ## 2026-12-18 · 빅카인즈 주간 수집 셸 래퍼(작업 로그 · 알림 일원화) 및 crontab 반영
