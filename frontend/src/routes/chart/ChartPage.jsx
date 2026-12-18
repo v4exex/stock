@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { isAdmin } from '../session.js'
 import StockChart from './StockChart.jsx'
 import { useChart } from './useChart.js'
+import { usePosition } from './usePosition.js'
 
 // 차트 메뉴 (spec/05-차트.md): /chart/종목코드. 대시보드 후보 · 추천에서 종목을 누르면 여기로 온다
 const won = (n) => n.toLocaleString('ko-KR')
@@ -52,6 +54,8 @@ function ChartHead({ data }) {
 function ChartPage() {
   const { code } = useParams()
   const { data, error, loading } = useChart(code)
+  const mine = usePosition(code, isAdmin())   // 내 포지션: admin만
+  const positionError = mine.error || mine.position?.error
   return (
     <section className="chart-page">
       <CodeForm key={code} code={code} />
@@ -61,7 +65,8 @@ function ChartPage() {
       {data && (
         <div className="panel chart-panel">
           <ChartHead data={data} />
-          <StockChart data={data} height={data.index ? 650 : 560} />
+          {positionError && <p className="panel-error">{positionError}</p>}
+          <StockChart data={data} position={mine.position} height={data.index ? 650 : 560} />
         </div>
       )}
     </section>

@@ -4,7 +4,7 @@ from datetime import date
 import pytest
 
 from kis.account import Account
-from kis.order import (buy_body, cancel_body, cancel_order, fetch_orders, order_line, order_status, place_buy, split_exchange,
+from kis.order import (buy_body, cancel_body, cancel_order, fetch_executions, fetch_orders, order_line, order_status, place_buy, split_exchange,
                        to_order, validate_buy, validate_exchange)
 
 ACCOUNT = Account('12345678', '01')
@@ -86,3 +86,20 @@ def test_status_is_cancelled_when_nothing_filled_and_nothing_remains():
   # 실제 한투 응답: 취소된 원주문은 cncl_yn이 빈 값이고 잔량만 0이 된다
   assert order_status(to_order({**FILLED, 'tot_ccld_qty': '0', 'rmn_qty': '0'})) == '취소됨'
   assert order_status(to_order({**FILLED, 'tot_ccld_qty': '0', 'rmn_qty': '10'})) == '미체결'
+
+def test_fetch_executions_asks_filled_only_for_a_range():
+  calls = []
+  def get(path, tr_id, params):
+    calls.append((tr_id, params))
+    return {'output1': [FILLED]}
+  rows = fetch_executions(ACCOUNT, '005930', date(2026, 10, 1), date(2026, 12, 11), get=get)
+  tr_id, params = calls[0]
+  assert tr_id == 'TTTC0081R' and (params['INQR_STRT_DT'], params['INQR_END_DT']) == ('20261001', '20261211')
+  assert params['CCLD_DVSN'] == '01' and params['PDNO'] == '005930' and rows[0]['tot_ccld_amt'] == 700000
+
+def test_fetch_executions_before_three_months_uses_other_tr():
+  seen = []
+  get = lambda path, tr_id, params: seen.append(tr_id) or {'output1': []}
+  fetch_executions(ACCOUNT, '005930', date(2026, 1, 1), date(2026, 9, 1), get=get, before=True)
+  fetch_executions(ACCOUNT, '005930', date(2026, 1, 1), date(2026, 9, 1), get=get, before=True, mock=True)
+  assert seen == ['CTSC9215R', 'VTSC9215R']

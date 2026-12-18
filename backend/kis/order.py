@@ -22,13 +22,15 @@ CANCEL_PATH = '/uapi/domestic-stock/v1/trading/order-rvsecncl'
 CANCEL_TR_ID = 'TTTC0013U'   # 실전 정정취소. 모의는 VTTC0013U
 CCLD_PATH = '/uapi/domestic-stock/v1/trading/inquire-daily-ccld'
 CCLD_TR_ID = 'TTTC0081R'     # 실전 3개월 이내 일별 주문체결조회. 모의는 VTTC0081R
+CCLD_BEFORE_TR_ID = {False: 'CTSC9215R', True: 'VTSC9215R'}   # 3개월 이전 일별 주문체결조회 (실전 · 모의). 앞 글자가 T가 아니라 mock_tr_id로 바뀌지 않는다
+CCLD_PAGE_MAX = 100   # 한 번에 오는 최대 줄 수 (연속조회는 하지 않는다)
 
 LIMIT_ORDER = '00'   # 주문구분: 지정가
 ORDER_EXCHANGES = ('KRX', 'SOR', 'NXT')   # SOR: 한투가 유리한 거래소를 골라 보냄(스마트 주문). 종목에 따라 거절된다(APBK3009). 거래소 선택 없으면 KRX
 DEFAULT_EXCHANGE = 'KRX'   # 나중에 SOR로 바꾸려면 이 한 줄만 고친다
 LIST_EXCHANGE = 'ALL'   # 체결조회는 KRX · NXT 주문을 모두 본다
 
-ORDER_TEXT = ('ord_dt', 'odno', 'orgn_odno', 'pdno', 'prdt_name', 'ord_dvsn_name', 'sll_buy_dvsn_cd_name', 'cncl_yn', 'ord_orgno', 'ord_tmd')
+ORDER_TEXT = ('ord_dt', 'odno', 'orgn_odno', 'pdno', 'prdt_name', 'ord_dvsn_name', 'sll_buy_dvsn_cd', 'sll_buy_dvsn_cd_name', 'cncl_yn', 'ord_orgno', 'ord_tmd')
 ORDER_INTS = ('ord_qty', 'ord_unpr', 'tot_ccld_qty', 'tot_ccld_amt', 'rmn_qty', 'cnc_cfrm_qty')
 
 Post = Callable[[str, str, dict], dict]
@@ -83,14 +85,23 @@ def to_order(item: dict) -> dict:
   row.update({c: int(item[c]) for c in ORDER_INTS if item.get(c) not in (None, '')})
   return row
 
+def ccld_params(account: Account, start: date, end: date, code: str = '', odno: str = '', filled_only: bool = False) -> dict:
+  # 일별 주문체결조회 요청 값. CCLD_DVSN 00 전체 · 01 체결만
+  return {
+    'CANO': account.cano, 'ACNT_PRDT_CD': account.acnt_prdt_cd, 'INQR_STRT_DT': f'{start:%Y%m%d}', 'INQR_END_DT': f'{end:%Y%m%d}',
+    'SLL_BUY_DVSN_CD': '00', 'PDNO': code, 'CCLD_DVSN': '01' if filled_only else '00', 'INQR_DVSN': '00', 'INQR_DVSN_3': '00',
+    'ORD_GNO_BRNO': '', 'ODNO': odno, 'INQR_DVSN_1': '', 'CTX_AREA_FK100': '', 'CTX_AREA_NK100': '', 'EXCG_ID_DVSN_CD': LIST_EXCHANGE,
+  }
+
 def fetch_orders(account: Account, day: date, code: str = '', odno: str = '', get: Get = kis_get) -> list[dict]:
   # 그날의 주문 · 체결 내역(역순, 최대 100건). 매수와 매도를 모두 본다. 연속조회는 하지 않는다
-  ymd = f'{day:%Y%m%d}'
-  body = get(CCLD_PATH, CCLD_TR_ID, {
-    'CANO': account.cano, 'ACNT_PRDT_CD': account.acnt_prdt_cd, 'INQR_STRT_DT': ymd, 'INQR_END_DT': ymd,
-    'SLL_BUY_DVSN_CD': '00', 'PDNO': code, 'CCLD_DVSN': '00', 'INQR_DVSN': '00', 'INQR_DVSN_3': '00',
-    'ORD_GNO_BRNO': '', 'ODNO': odno, 'INQR_DVSN_1': '', 'CTX_AREA_FK100': '', 'CTX_AREA_NK100': '', 'EXCG_ID_DVSN_CD': LIST_EXCHANGE,
-  })
+  body = get(CCLD_PATH, CCLD_TR_ID, ccld_params(account, day, day, code, odno))
+  return [to_order(i) for i in body.get('output1', [])]
+
+def fetch_executions(account: Account, code: str, start: date, end: date, get: Get = kis_get, before: bool = False, mock: bool = False) -> list[dict]:
+  # 한 종목의 기간 체결 내역(체결된 주문만, 매수 · 매도). before=True면 3개월 이전 조회. 최대 100줄 (넘으면 오래된 쪽이 빠질 수 있다)
+  tr_id = CCLD_BEFORE_TR_ID[mock] if before else CCLD_TR_ID
+  body = get(CCLD_PATH, tr_id, ccld_params(account, start, end, code, filled_only=True))
   return [to_order(i) for i in body.get('output1', [])]
 
 def order_status(order: dict) -> str:

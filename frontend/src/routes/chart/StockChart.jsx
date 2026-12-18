@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart, createTextWatermark } from 'lightweight-charts'
+import { CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart, createSeriesMarkers, createTextWatermark } from 'lightweight-charts'
 import ChartLegend from './ChartLegend.jsx'
+import { positionLines, positionMarkers, todayKst } from './positionData.js'
 import { ENVELOPE, candleData, chartLines, dateKey, envelopeLower, indexData, legendByDate, toMillionShort, tradeValueData } from './chartData.js'
 
 // 종목 일봉 차트 (TradingView Lightweight Charts v5, spec/05-차트.md). 차트 메뉴에서는 크게, AI 분석에서는 작게(compact) 쓴다
@@ -100,7 +101,8 @@ function drawLines(series, lines) {
   }
 }
 
-function StockChart({ data, height = 520, compact = false }) {
+// position: 내 포지션(admin만, 없으면 null) — 체결 마커와 진행 중인 매매의 평단 · 익절 · 2차 예약선
+function StockChart({ data, position = null, height = 520, compact = false }) {
   const box = useRef(null)
   const [hovered, setHovered] = useState(null)   // 마우스를 올린 날 'YYYY-MM-DD' (없으면 마지막 날을 보인다)
   const legend = useMemo(() => legendByDate(data), [data])
@@ -111,10 +113,14 @@ function StockChart({ data, height = 520, compact = false }) {
     if (!compact) addSubPanes(chart, data)
     addEnvelope(chart).setData(envelopeLower(data.rows))
     drawLines(candles, chartLines(data, compact))
+    if (position) {
+      createSeriesMarkers(candles, positionMarkers(position, data.rows))
+      drawLines(candles, positionLines(position, todayKst()))
+    }
     chart.timeScale().fitContent()
     chart.subscribeCrosshairMove((param) => setHovered(param.time ? dateKey(param.time) : null))
     return () => chart.remove()
-  }, [data, compact])
+  }, [data, position, compact])
   const info = legend.get(hovered) ?? legend.get(data.rows[data.rows.length - 1]?.stck_bsop_date)
   return (
     <div className="stock-chart-wrap">

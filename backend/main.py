@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 import logging
 import time
 
-from routers import auth, chart, jobs, market
+from routers import auth, chart, jobs, market, position
 
 app = FastAPI()
 logger = logging.getLogger('uvicorn.error')
@@ -33,3 +33,4 @@ app.include_router(auth.router)
 app.include_router(chart.router)
 app.include_router(jobs.router)
 app.include_router(market.router)
+app.include_router(position.router)
