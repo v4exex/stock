@@ -20,7 +20,7 @@ function RnSummary({ rn, close }) {
       <span className="chart-rn-tag">RN 후보</span>
       {won(rn.lower)}선 (상단 {won(rn.upper)}) · 매수가 <strong>{won(rn.zone_price)}</strong>
       {rn.below ? ' · 이미 매수가 아래' : ` · 종가에서 ${(gap * 100).toFixed(1)}%`}
-      {rn.touch_date && ` · 상단 터치 시작 ${rn.touch_date}`}
+      {rn.touch_date && ` · 상단 터치 ${rn.touch_date} (${rn.days_since_touch}일 경과)`}
     </p>
   )
 }

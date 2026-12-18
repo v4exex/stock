@@ -55,6 +55,7 @@ def rn_lines(rows: list[dict]) -> dict | None:
     'second_price': second_buy_price(candidate.zone_price),   # 참고: 매수가 기준 -20% (실전 2차는 실제 체결가 기준)
     'below': candidate.below, 'distance': float(candidate.distance),
     'touch_date': touch.isoformat() if touch else None,
+    'days_since_touch': (rows[-1]['stck_bsop_date'] - touch).days if touch else None,   # 마지막 일봉일 기준 달력일 (알림의 경과일과 같다)
   }
 
 def ladder_in(rows: list[dict]) -> list[int]:
