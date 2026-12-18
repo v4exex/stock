@@ -20,7 +20,7 @@ agy가 한 일을 요약해 쌓는다. **새 기록은 맨 위에.** 모양은 `
   - `daily_collect.sh` · `backup_db.sh`와 같은 구조로 알림·작업 로그(`job_runs`)는 `stock/` 루트에서 도는 셸 스크립트(`server/weekly_bigkinds_fetch.sh`) 한 곳에서만 보내 중복 알림을 막고, 파이썬 실행 전 중단(`uv` 미설치 등)도 `trap EXIT`로 잡히게 함
   - 빅카인즈가 URL에 세션 쿠키(`;Bigkinds=...`)를 붙이므로 정규식으로 쿠키 값을 제거해 로그·알림·DB 작업 요약에 쿠키가 남지 않게 함
 - 남은 문제:
-  - 서버 배포 후 호스트에서 `~/stock/backend/.env.bigkinds`(`chmod 600`) 생성, `cd ~/stock/backend && uv sync --group crawl && uv run --group crawl playwright install --with-deps chromium`, `crontab ~/stock/server/crontab` 등록 필요
+  - 없음 (서버 호스트 설치·수동 실행 후 `inbox/`에 정상 저장까지 사용자 확인 완료)
 - 관련 문서: `spec/03-작업기록.md`, `spec/06-테마재료.md`, `server/crontab`
 
 ## 2026-12-18 · 빅카인즈 주간 특징주 엑셀 자동 수집기 작성

@@ -260,6 +260,11 @@ body {
   color: var(--muted);
   margin-bottom: 2rem;
 }
+.today-sub {
+  font-size: 1rem;
+  color: var(--muted);
+  margin: 2rem 0 1rem;
+}
 
 .schedule {
   list-style: none;
