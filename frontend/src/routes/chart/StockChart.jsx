@@ -164,7 +164,7 @@ function StockChart({ data, position = null, disclosures = [], height = 520, com
       {!compact && <ChartLegend info={info} indexName={data.index?.name} />}
       <div className="chart-toggles">
         {data.rn && <ChartToggle label="RN 매수가" checked={showRn} onChange={setShowRn} />}
-        {canShowDisclosures && <ChartToggle label="공시" checked={showDisclosures} onChange={setShowDisclosures} />}
+        {canShowDisclosures && <ChartToggle label="악재 공시" checked={showDisclosures} onChange={setShowDisclosures} />}
       </div>
       <div ref={box} className="stock-chart" style={{ height }} />
       {!compact && <ChartBadges api={api} items={badges} />}

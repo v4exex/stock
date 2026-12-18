@@ -2,7 +2,7 @@
 // 같은 날 · 같은 종류는 배지 하나로 묶고, 말풍선에 줄을 늘린다
 import { executionNotes } from './positionData.js'
 
-export const BADGE_TEXT = { buy: '매수', sell: '매도', disclosure: '공시' }
+export const BADGE_TEXT = { buy: '매수', sell: '매도', disclosure: '악재' }
 
 function grouped(entries) {
   const map = new Map()

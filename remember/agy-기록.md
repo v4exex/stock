@@ -2,6 +2,16 @@
 
 agy가 한 일을 요약해 쌓는다. **새 기록은 맨 위에.** 모양은 `AGENTS.md`의 "끝낼 때"를 따른다.
 
+## 2026-12-18 · Nano Banana로 사이트 로고 시안 3종 생성
+- 누가 시켰나: 사용자
+- 한 일 · 바꾼 파일:
+  - `.agents/agy/logo-drafts/logo-1-red-glass.jpg`: 레드 글래스(기준선 반등 + 과녁 타점)
+  - `.agents/agy/logo-drafts/logo-2-dark-gold.jpg`: 다크 옵시디언 + 골드 기준선 + 레드 반등
+  - `.agents/agy/logo-drafts/logo-3-minimal-candle.jpg`: 레드 그라데이션 + 상승 바·곡선 미니멀 심볼
+- 정한 것 · 이유: `frontend/`는 건드리지 않고 `.agents/agy/logo-drafts/`에 시안만 저장해 먼저 비교할 수 있게 함
+- 남은 문제: 사용자가 고른 시안을 최종 확정하면 `frontend/public/`의 미사용 시안 정리 및 `index.html` 파비콘 반영 (현재 `Logo.jsx`에 1번 `logo-1-red-glass.jpg` 임시 적용)
+- 관련 문서: `frontend/src/routes/Logo.jsx`
+
 ## 2026-12-18 · 종목 화면 기획 제안 문서 저장
 - 누가 시켰나: 사용자
 - 한 일 · 바꾼 파일:
