@@ -43,18 +43,38 @@ def second_view(s: dict) -> dict:
   return {'drop_pct': s['drop_pct'], 'price': s['ord_rsvn_unpr'], 'qty': s['ord_rsvn_qty'], 'end_dt': s['rsvn_end_dt'],
           'cancelled': s['cncl_ord_dt'] is not None, 'filled_qty': s['tot_ccld_qty'] or 0}
 
-def entry_view(entry: dict, seconds: list[dict], steps=TAKE_PROFIT_STEPS) -> dict:
-  # 1차 기록 하나: 평단 · 만기 · 익절 참고선(1차 평단 기준) · 2차 예약
-  avg = avg_price(entry['tot_ccld_qty'], entry['tot_ccld_amt'])
+def entry_view(entry: dict, seconds: list[dict]) -> dict:
+  # 1차 기록 하나: 1차 체결가 · 만기 · 2차 예약
   mine = [s for s in seconds if (s['ord_dt'], s['odno']) == (entry['ord_dt'], entry['odno'])]
   return {
     'ord_dt': entry['ord_dt'], 'odno': entry['odno'], 'rn_lower': entry['rn_lower'], 'rn_upper': entry['rn_upper'],
     'zone_price': entry['zone_price'], 'hold_days': entry['hold_days'], 'filled_dt': entry['filled_dt'],
-    'qty': entry['tot_ccld_qty'], 'avg_price': avg,
+    'qty': entry['tot_ccld_qty'], 'avg_price': avg_price(entry['tot_ccld_qty'], entry['tot_ccld_amt']),
     'expiry_dt': expiry_date(entry['filled_dt'], entry['hold_days']) if entry['filled_dt'] else None,
-    'take_profits': [{'pct': float(step * 100), 'price': target_price(avg, step)} for step in steps] if avg else [],
     'seconds': [second_view(s) for s in mine],
   }
+
+def holding_of(executions: list[dict]) -> dict | None:
+  # 저장된 체결(날짜 · 시각순)을 쌓아 지금 보유: { qty, avg_price, since }. 0주가 되면 새로 시작한다(이동평균). 보유가 없으면 None
+  # 체결은 하루 한 번(16:30) 쌓이므로 오늘 매매는 그 뒤에 반영된다. 기록 시작 전부터 들고 있던 주식은 모른다
+  qty, cost, since = 0, 0, None
+  for e in executions:
+    if e['side'] == 'buy':
+      since = since if qty > 0 else e['ord_dt']
+      qty, cost = qty + e['qty'], cost + e['amount']
+    elif qty > 0:
+      sold = min(e['qty'], qty)
+      qty, cost = qty - sold, cost - cost * sold / qty
+  return {'qty': qty, 'avg_price': round(cost / qty), 'since': since} if qty > 0 else None
+
+def holding_view(holding: dict | None, entries: list[dict], steps=TAKE_PROFIT_STEPS) -> dict | None:
+  # 보유 중일 때만: 실제 평단 · 수량 + 이 보유를 연 RN 기록이 있으면 익절 참고선(실제 평단 기준)과 그 기록(2차 예약선용)
+  if not holding:
+    return None
+  rn = [e for e in entries if e['filled_dt'] and e['filled_dt'] >= holding['since']]
+  entry = rn[-1] if rn else None
+  take = [{'pct': float(step * 100), 'price': target_price(holding['avg_price'], step)} for step in steps] if entry else []
+  return {**holding, 'take_profits': take, 'entry': {'ord_dt': entry['ord_dt'], 'odno': entry['odno']} if entry else None}
 
 def execution_view(row: dict) -> dict:
   return {'broker': row['broker'], 'ord_dt': row['ord_dt'], 'ord_tmd': row['ord_tmd'], 'order_id': row['order_id'], 'side': row['side'],
@@ -62,5 +82,6 @@ def execution_view(row: dict) -> dict:
           'strategy': row['strategy'], 'how': row['how'], 'label': marker_label(row)}
 
 def position_view(entries: list[dict], seconds: list[dict], executions: list[dict]) -> dict:
-  # 한 종목의 RN 기록 + 저장된 체결(날짜순) → 화면 값
-  return {'entries': [entry_view(e, seconds) for e in entries], 'executions': [execution_view(r) for r in executions]}
+  # 한 종목의 RN 기록 + 저장된 체결(날짜순) → 화면 값. 평단 · 익절 · 2차 예약선은 holding이 있을 때(보유 중)만 그린다
+  return {'entries': [entry_view(e, seconds) for e in entries], 'executions': [execution_view(r) for r in executions],
+          'holding': holding_view(holding_of(executions), entries)}

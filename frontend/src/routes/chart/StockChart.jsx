@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart, createSeriesMarkers, createTextWatermark } from 'lightweight-charts'
 import ChartLegend from './ChartLegend.jsx'
-import { positionLines, positionMarkers, todayKst } from './positionData.js'
+import { positionLines, positionMarkers } from './positionData.js'
 import { ENVELOPE, candleData, dateKey, envelopeLower, indexData, ladderLines, legendByDate, rnCandidateLines, toMillionShort, tradeValueData } from './chartData.js'
 
 // 종목 일봉 차트 (TradingView Lightweight Charts v5, spec/05-차트.md). 차트 메뉴에서는 크게, AI 분석에서는 작게(compact) 쓴다
@@ -126,7 +126,7 @@ function StockChart({ data, position = null, height = 520, compact = false }) {
     drawLines(candles, ladderLines(data, compact))
     if (position) {
       createSeriesMarkers(candles, positionMarkers(position, data.rows))
-      drawLines(candles, positionLines(position, todayKst()))
+      drawLines(candles, positionLines(position))
     }
     chart.timeScale().fitContent()
     chart.subscribeCrosshairMove((param) => setHovered(param.time ? dateKey(param.time) : null))
