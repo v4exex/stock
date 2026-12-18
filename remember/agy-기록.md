@@ -2,4 +2,30 @@
 
 agy가 한 일을 요약해 쌓는다. **새 기록은 맨 위에.** 모양은 `AGENTS.md`의 "끝낼 때"를 따른다.
 
-(아직 기록 없음)
+## 2026-12-18 · 빅카인즈 주간 수집 셸 래퍼(작업 로그 · 알림 일원화) 및 crontab 반영
+- 누가 시켰나: 사용자 (Claude 지시)
+- 한 일 · 바꾼 파일:
+  - `server/weekly_bigkinds_fetch.sh`: `server/notify.sh`를 source하고 `trap finish EXIT`로 성공 시 `record_job bigkinds_fetch ok "<받은 파일명 · 기사 건수>"`, 실패·중단 시 `record_job bigkinds_fetch fail "<에러 요약>"` + `notify "⚠️ [서버] 빅카인즈 받기 실패: <에러 요약>"`를 남기도록 작성 (`LF` 줄바꿈 및 `bash -n` 문법 확인)
+  - `server/crontab`: 매주 일요일 22:30 (`30 22 * * 0 bash $HOME/stock/server/weekly_bigkinds_fetch.sh >> $HOME/logs/bigkinds_fetch.log 2>&1`) 추가
+  - `backend/collect/bigkinds_weekly.py`: 셸의 `notify`와 텔레그램 알림이 중복되지 않도록 파이썬 내부 텔레그램 전송을 제거하고, 에러 요약에서 아이디·비밀번호뿐 아니라 이메일 패턴·세션 쿠키(`;Bigkinds=...`, `JSESSIONID`, `Cookie`)까지 마스킹 보강
+  - `backend/tests/collect/test_bigkinds_weekly.py`: 쿠키·아이디·비밀번호 마스킹 및 완료/실패 출력 형식 테스트 갱신 (`uv run pytest -q` 651개 전체 통과)
+- 정한 것 · 이유:
+  - `daily_collect.sh` · `backup_db.sh`와 같은 구조로 알림·작업 로그(`job_runs`)는 `stock/` 루트에서 도는 셸 스크립트(`server/weekly_bigkinds_fetch.sh`) 한 곳에서만 보내 중복 알림을 막고, 파이썬 실행 전 중단(`uv` 미설치 등)도 `trap EXIT`로 잡히게 함
+  - 빅카인즈가 URL에 세션 쿠키(`;Bigkinds=...`)를 붙이므로 정규식으로 쿠키 값을 제거해 로그·알림·DB 작업 요약에 쿠키가 남지 않게 함
+- 남은 문제:
+  - 서버 배포 후 호스트에서 `~/stock/backend/.env.bigkinds`(`chmod 600`) 생성, `cd ~/stock/backend && uv sync --group crawl && uv run --group crawl playwright install --with-deps chromium`, `crontab ~/stock/server/crontab` 등록 필요
+- 관련 문서: `spec/03-작업기록.md`, `spec/06-테마재료.md`, `server/crontab`
+
+## 2026-12-18 · 빅카인즈 주간 특징주 엑셀 자동 수집기 작성
+- 누가 시켰나: 사용자 (Claude 설계 지침 참조)
+- 한 일 · 바꾼 파일:
+  - `backend/collect/bigkinds_weekly.py`: 빅카인즈 로그인·공지 팝업 닫기·뉴스검색·분석(최근 9일, 언론사/통합분류 전체, 검색어 `특징주`)·STEP 03 엑셀 다운로드·임시파일(`.part`) 검증 후 `backend/data/bigkinds/inbox/[특징주]YYYYMMDD~YYYYMMDD.xlsx`로 원자적 이동·실패 시 텔레그램 알림 후 종료 코드 1 반환 (`--headed`, `--days`, `--env-file` 옵션 지원). `--headed` 실동작(768건 다운로드) 및 `collect.bigkinds --dry` 호환 확인
+  - `backend/tests/collect/test_bigkinds_weekly.py`: 브라우저/Playwright 없이 도는 단위 테스트 10개 추가 (`uv run pytest -q` 651개 전체 통과)
+  - `backend/pyproject.toml` · `backend/uv.lock` · `backend/config.py`: `crawl` 그룹(`playwright`) 및 `BIGKINDS_ID`·`BIGKINDS_PW` 선택 필드 반영 (커밋 `6b05b8cd`와 동일 상태 확인)
+- 정한 것 · 이유:
+  - Playwright는 `crawl` 그룹으로 분리하고 함수 안에서만 지연 import하여, 도커 이미지와 기본 `uv run pytest -q` 환경에 영향이 없도록 함
+  - 서버에서는 컨테이너로 통째로 넘어가는 `backend/.env` 대신 호스트 전용 `backend/.env.bigkinds`(`chmod 600`)에서 계정을 우선 읽도록 함 (`backend/.env`는 텔레그램 토큰·채팅 ID 및 로컬 fallback 용도)
+  - 임포터(`weekly_bigkinds.sh`, `collect.bigkinds`)가 받는 중인 파일을 읽지 않도록 `.part` 임시 파일로 저장·검증(크기 > 0, 유효한 xlsx 및 행 존재) 뒤 `.xlsx`로 이름 변경
+- 남은 문제:
+  - 리눅스 서버 호스트에서 최초 1회 `cd ~/stock/backend && uv sync --group crawl && uv run --group crawl playwright install --with-deps chromium` 실행 및 `~/stock/backend/.env.bigkinds`(`chmod 600`) 생성, `crontab` 등록 필요
+- 관련 문서: `spec/06-테마재료.md`, `server/weekly_bigkinds.sh`, `server/crontab`
