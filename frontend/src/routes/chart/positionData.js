@@ -1,20 +1,8 @@
-// 내 포지션(GET /api/chart/{code}/position, admin) → 차트 마커 · 가로선 (순수 함수, spec/05-차트.md)
+// 내 포지션(GET /api/chart/{code}/position, admin) → 체결 글 · 가로선 (순수 함수, spec/05-차트.md)
 const won = (n) => n.toLocaleString('ko-KR')
 export const POSITION_COLORS = { buy: '#ffb020', sell: '#2dd4bf', avg: '#e8e8ec', takeProfit: '#2dd4bf', second: '#3182f6' }
 
-// 체결 마커: 매수 ▲(캔들 아래) · 매도 ▼(캔들 위), 글자 없이 화살표만. 차트에 있는 날짜만 (마커 날짜는 캔들 날짜와 같아야 한다)
-// 무엇을 몇 주 샀는지는 마우스를 올리면 표시줄에 나온다 (executionNotes)
-export function positionMarkers(position, rows) {
-  const days = new Set(rows.map((r) => r.stck_bsop_date))
-  return (position?.executions ?? [])
-    .filter((e) => days.has(e.ord_dt))
-    .map((e) => {
-      const buy = e.side === 'buy'
-      return { time: e.ord_dt, position: buy ? 'belowBar' : 'aboveBar', shape: buy ? 'arrowUp' : 'arrowDown', color: buy ? POSITION_COLORS.buy : POSITION_COLORS.sell }
-    })
-}
-
-// 날짜 → 그날 체결 글들 (표시줄용). 예: '1차 매수 3주 @90,000'
+// 날짜 → 그날 체결 글들 (배지 말풍선용, badgeData.js). 예: '1차 매수 3주 @90,000'
 export function executionNotes(position) {
   const notes = new Map()
   for (const e of position?.executions ?? []) {

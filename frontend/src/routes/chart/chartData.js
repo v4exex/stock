@@ -32,10 +32,24 @@ export function envelopeLower(rows, period = ENVELOPE.period, pct = ENVELOPE.pct
 
 const won = (n) => n.toLocaleString('ko-KR')
 const RN_COLOR = '#e0b341'   // RN선: 캔들(빨강 · 파랑) · 엔벨로프(빨강)와 겹치지 않는 금색
+const RN_FAINT = 'rgba(224, 179, 65, 0.45)'   // 주된 선이 아닌 RN선 (선 두께는 1px가 최소라 흐린 색 · 점선으로 얇게 보인다)
 
-// 보이는 가격대의 RN선: 모두 같은 모양(금색 점선, 선 위 글자 없이 축에 값만). style: solid · dashed · dotted, label: 오른쪽 축에 값 표시
-export const ladderLines = (data, compact = false) =>
-  (data.ladder || []).map((price) => ({ price, color: RN_COLOR, width: 1, style: 'dashed', label: !compact, title: '' }))
+// 주된 RN선: 마지막 종가 바로 아래 선 · 바로 위 선 (같은 값이면 그 선과 위 선)
+export function mainLadder(ladder, close) {
+  const below = ladder.filter((p) => p <= close)
+  const above = ladder.filter((p) => p > close)
+  return new Set([below[below.length - 1], above[0]].filter((p) => p !== undefined))
+}
+
+// RN선 후보 전부 (그리는 것은 지금 가격축 범위 안의 것만, useVisibleLadder). 주된 두 선은 2px 금색 점선, 나머지는 1px 흐린 점점선. 선 위 글자 없이 축에 값만
+// style: solid · dashed · dotted, label: 오른쪽 축에 값 표시
+export function ladderLines(data, compact = false) {
+  const ladder = data.ladder || []
+  const main = mainLadder(ladder, data.rows[data.rows.length - 1]?.stck_clpr ?? 0)
+  return ladder.map((price) => main.has(price)
+    ? { price, color: RN_COLOR, width: 2, style: 'dashed', label: !compact, title: '' }
+    : { price, color: RN_FAINT, width: 1, style: 'dotted', label: !compact, title: '' })
+}
 
 // 지금 RN 후보의 매수가 · 2차 참고가. 후보가 아니면 빈 목록 (화면에서 'RN' 체크를 켰을 때만 그린다)
 export function rnCandidateLines(data, compact = false) {

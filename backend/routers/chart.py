@@ -58,12 +58,10 @@ def rn_lines(rows: list[dict]) -> dict | None:
   }
 
 def ladder_in(rows: list[dict]) -> list[int]:
-  # 보이는 가격 범위(최저가 ~ 최고가) 안의 RN선. 후보가 없어도 라운드넘버 자리를 흐리게 보여 주려는 것
-  # 범위 밖 선은 넣지 않는다: 가격선도 세로축 범위에 들어가 차트가 납작해진다
+  # RN선 후보: 1,000원부터 최고가 × 10까지 (스무 개 남짓). 화면이 지금 가격축에 보이는 범위 안의 선만 그린다 (12-18, 확대 · 끌기 따라 바뀜)
   if not rows:
     return []
-  low, high = min(r['stck_lwpr'] for r in rows), max(r['stck_hgpr'] for r in rows)
-  return [line for line in ladder_upto(high) if line >= low]
+  return ladder_upto(max(r['stck_hgpr'] for r in rows) * 10)
 
 def chart_of(code: str, rows: list[dict], days: int) -> dict:
   recent = rows[-days:]

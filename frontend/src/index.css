@@ -754,18 +754,65 @@ body {
 .chart-legend-label {
   color: var(--muted);
 }
-/* 표시줄 둘째 줄: 그날 체결(매수 주황 · 매도 청록) · 악재 공시(주황 빨강). 한 줄씩 */
-.chart-legend-note {
-  flex-basis: 100%;
+/* 차트 위 배지(매수 · 매도 · 공시)와 말풍선. 배지 층은 마우스를 통과시키고 배지만 받는다 */
+.chart-badges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;   /* 차트 캔버스보다 위 (차트 뒤에 두어야 마우스가 배지에 닿는다) */
+  overflow: visible;
 }
-.chart-legend-note.is-buy {
-  color: #ffb020;
+.chart-badge {
+  position: absolute;
+  transform: translateX(-50%);
+  height: 18px;
+  padding: 0 0.35rem;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+  color: #111;
+  pointer-events: auto;
+  cursor: default;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
 }
-.chart-legend-note.is-sell {
-  color: #2dd4bf;
+.chart-badge.is-buy {
+  background: #ffb020;
 }
-.chart-legend-note.is-disclosure {
-  color: #ff8a3d;
+.chart-badge.is-sell {
+  background: #2dd4bf;
+}
+.chart-badge.is-disclosure {
+  background: #ff8a3d;
+}
+.chart-bubble {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  min-width: 11rem;
+  max-width: 22rem;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #1f1f27;
+  color: #e8e8ec;
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.45;
+  white-space: normal;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.chart-bubble.is-above {
+  bottom: calc(100% + 6px);
+}
+.chart-bubble.is-below {
+  top: calc(100% + 6px);
+}
+.chart-bubble-date {
+  color: var(--muted);
+  font-size: 0.7rem;
 }
 /* 차트 오른쪽 위 체크들 (RN 매수가 · 공시). 가격 축(약 80px)을 피해 그 왼쪽에 둔다 */
 .chart-toggles {

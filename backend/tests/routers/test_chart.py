@@ -28,9 +28,9 @@ def test_chart_has_rows_rn_candidate_and_ladder():
   assert [r['stck_bsop_date'] for r in c['rows']] == ['2026-01-01', '2026-01-02']
   assert set(c['rows'][0]) == set(chart.ROW_FIELDS)
   assert (c['rn']['lower'], c['rn']['upper'], c['rn']['zone_price'], c['rn']['second_price']) == (75000, 100000, 78000, 62400)
-  assert c['ladder'] == []   # 범위(82,000~97,000) 안에 RN선이 없다 (범위 밖 선은 넣지 않는다)
+  assert c['ladder'][0] == 1000 and c['ladder'][-1] == 750000 and 100000 in c['ladder']   # 1,000원 ~ 최고가(97,000) × 10 안의 RN선 후보 전부
   wide = chart.chart_of('009150', rows_of([(160000, 140000, 150000), (110000, 70000, 80000)]), days=250)
-  assert wide['ladder'] == [75000, 100000, 150000]
+  assert wide['ladder'][-1] == 1500000   # 최고가 160,000 × 10 이하
 
 def test_days_keeps_only_recent_rows_but_rn_uses_all():
   c = chart.chart_of('009150', FALLING, days=1)
