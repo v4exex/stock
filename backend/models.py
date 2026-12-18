@@ -123,6 +123,30 @@ class News(Base):
   byline: Mapped[str | None] = mapped_column(String(200), comment='기고자 (빅카인즈만, 한투는 비어 있다)')
   url: Mapped[str | None] = mapped_column(Text, comment='원문 주소 (빅카인즈만, 한투는 비어 있다)')
 
+class TradeExecution(Base):
+  # 내 계좌의 체결 기록 (매수 · 매도, 봇 · MTS 모두). 증권사가 바뀌거나 여러 곳을 써도 매매 기록의 원본은 이 테이블이다 [사용자, 2026-12-18]
+  # 증권사마다 필드 이름이 달라 공통 이름을 쓴다(CLAUDE.md "API 이름 그대로"의 예외, news와 같다). 지금은 한투(collect/executions.py)만 채운다
+  # 어느 기법의 매매인지(strategy · how)는 수집할 때 붙인다. 사용자가 고친 값(how=manual)은 다시 수집해도 덮어쓰지 않는다
+  __tablename__ = 'trade_executions'
+  __table_args__ = (
+    Index('ix_trade_executions_code_date', 'stck_shrn_iscd', 'ord_dt'),
+    {'comment': '내 계좌 체결 기록 (증권사 공통). 차트 체결 마커 · 매매 복기 · 수익률용'},
+  )
+
+  broker: Mapped[str] = mapped_column(String(10), primary_key=True, comment='증권사: kis(한국투자증권). 다른 증권사는 쓰게 될 때 추가')
+  account: Mapped[str] = mapped_column(String(10), primary_key=True, comment='계좌 별칭: live(실전) · paper(모의). 계좌번호는 저장하지 않는다')
+  ord_dt: Mapped[date] = mapped_column(Date, primary_key=True, comment='주문 일자 (한투 ord_dt)')
+  order_id: Mapped[str] = mapped_column(String(20), primary_key=True, comment='증권사 주문번호 (한투 odno)')
+  ord_tmd: Mapped[str | None] = mapped_column(String(6), comment='주문 시각 HHMMSS (한투 ord_tmd)')
+  stck_shrn_iscd: Mapped[str] = mapped_column(String(12), comment='종목코드 (한투 pdno)')
+  name: Mapped[str | None] = mapped_column(String(100), comment='종목명 (한투 prdt_name)')
+  side: Mapped[str] = mapped_column(String(4), comment='buy(매수) · sell(매도) (한투 sll_buy_dvsn_cd 02 · 01)')
+  order_price: Mapped[int | None] = mapped_column(BigInteger, comment='주문 단가 (원, 한투 ord_unpr). 2차 예약 체결을 알아보는 데 쓴다')
+  qty: Mapped[int] = mapped_column(BigInteger, comment='체결 수량 (주, 한투 tot_ccld_qty)')
+  amount: Mapped[int] = mapped_column(BigInteger, comment='체결 금액 (원, 한투 tot_ccld_amt)')
+  strategy: Mapped[str | None] = mapped_column(String(20), comment='어느 기법의 매매인가: rn · (나중에 다른 기법). 모르면 비어 있다')
+  how: Mapped[str | None] = mapped_column(String(10), comment='기법을 어떻게 알았나: bot(봇 주문번호) · inferred(종목 · 날짜 · 가격으로 추정) · manual(사용자가 지정)')
+
 class RnEntry(Base):
   # RN존 1차 주문 기록: 1차 주문 한 건당 한 줄 (rn기법.md 12절). KIS가 모르는 정보(어느 선에서 샀는지 · 보유기간)와 낸 주문의 값을 남긴다
   # 컬럼 이름은 KIS 주문 요청 · 응답 이름 그대로(pdno · ord_dt · odno · ord_qty · ord_unpr). 이름이 없는 칸(account_type · as_of · rn_lower · rn_upper · zone_price · hold_days · filled_dt)만 우리 값이다

@@ -1,5 +1,5 @@
 # 매일 수집을 순서대로 부른다 (장 마감 후에 실행). 사용: uv run python -m collect.run_all
-# 일봉 → 업종 지수 → 투자자 수급 → 뉴스 → 공시. 각 단계는 따로 실행되는 별개 명령이라 한 단계가 실패해도 다음 단계는 계속 돌린다
+# 일봉 → 업종 지수 → 투자자 수급 → 내 계좌 체결 → 뉴스 → 공시. 각 단계는 따로 실행되는 별개 명령이라 한 단계가 실패해도 다음 단계는 계속 돌린다
 # 뉴스는 이어 받으면 종목당 호출이 몇 번뿐이라 가볍고, 공시는 종목마다 제공처 두 곳을 받아 가장 오래 걸리므로 맨 뒤에 둔다
 import subprocess
 import sys
@@ -10,7 +10,7 @@ class Step(NamedTuple):
   module: str     # uv run python -m 뒤에 오는 모듈
 
 STEPS = (Step('일봉', 'collect.incremental'), Step('업종 지수', 'collect.index'),
-         Step('투자자 수급', 'collect.investor'), Step('뉴스', 'collect.news'), Step('공시', 'collect.disclosure'))
+         Step('투자자 수급', 'collect.investor'), Step('체결', 'collect.executions'), Step('뉴스', 'collect.news'), Step('공시', 'collect.disclosure'))
 
 def run_module(module: str) -> int:
   # 같은 파이썬으로 모듈을 실행하고 종료 코드를 돌려준다

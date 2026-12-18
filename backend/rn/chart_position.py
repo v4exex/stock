@@ -1,49 +1,43 @@
-# 종목 차트의 내 포지션 (admin 전용, spec/05-차트.md): rn_entries · rn_second_orders와 한투 체결 조회를 대조한다
-# 체결은 DB에 저장하지 않고 차트를 열 때마다 한투에서 받는다 (rn기법.md 12절 [사용자, 2026-12-17])
+# 내 체결(trade_executions)에 기법 꼬리표 붙이기 + 종목 차트의 내 포지션 화면 값 (spec/05-차트.md "내 포지션")
+# 체결 줄은 증권사 공통 이름(trade_executions 컬럼)으로 받는다. 한투 응답을 바꾸는 일은 collect/executions.py가 한다
 # 어느 기법의 매매인지: 봇이 낸 1차는 주문번호로 확실(bot), 2차 예약 체결 · 매도는 같은 종목 · 날짜 · 가격으로 추정(inferred), 나머지는 모름(None)
 # 기법이 늘면 tag_execution에 그 기법의 규칙을 더한다 (지금은 rn뿐)
-from datetime import date, datetime, timedelta
-
 from rn.config import TAKE_PROFIT_STEPS
 from rn.position import expiry_date, target_price
 
-INNER_DAYS = 89   # 한투 '3개월 이내' 조회로 볼 날 수. 이보다 오래된 날은 '3개월 이전' 조회로 받는다
-SELL, BUY = '01', '02'   # 한투 sll_buy_dvsn_cd
-
-def query_periods(start: date, today: date) -> list[tuple[date, date, bool]]:
-  # (시작, 끝, 3개월 이전 조회인가). 오래된 구간부터
-  cut = today - timedelta(days=INNER_DAYS)
-  inner = [(max(start, cut), today, False)]
-  return ([(start, cut - timedelta(days=1), True)] if start < cut else []) + inner
+NO_TAG = {'strategy': None, 'how': None}
 
 def avg_price(qty: int | None, amount: int | None) -> int | None:
   return round(amount / qty) if qty and amount else None
 
-def ymd(text: str) -> date:
-  return datetime.strptime(text, '%Y%m%d').date()
-
-def execution_row(order: dict) -> dict:
-  # 한투 체결조회 한 줄 → 화면용 (날짜는 date, 매수 · 매도는 buy · sell)
-  qty, amount = order.get('tot_ccld_qty', 0), order.get('tot_ccld_amt', 0)
-  return {
-    'ord_dt': ymd(order['ord_dt']), 'ord_tmd': order.get('ord_tmd', ''), 'odno': order['odno'],
-    'side': 'sell' if order.get('sll_buy_dvsn_cd') == SELL else 'buy',
-    'qty': qty, 'amount': amount, 'avg_price': avg_price(qty, amount), 'ord_unpr': order.get('ord_unpr', 0),
-  }
-
 def is_second_fill(row: dict, seconds: list[dict]) -> bool:
   # 2차 예약이 체결된 매수: 예약 단가와 같은 주문 단가 · 예약 기간 안
-  return any(row['ord_unpr'] == s['ord_rsvn_unpr'] and s['rsvn_ord_rcit_dt'] <= row['ord_dt'] <= s['rsvn_end_dt'] for s in seconds)
+  return any(row['order_price'] == s['ord_rsvn_unpr'] and s['rsvn_ord_rcit_dt'] <= row['ord_dt'] <= s['rsvn_end_dt'] for s in seconds)
 
 def tag_execution(row: dict, entries: list[dict], seconds: list[dict]) -> dict:
-  # → { strategy, how, label }. label은 차트 마커 글자
-  if row['side'] == 'buy' and any((e['ord_dt'], e['odno']) == (row['ord_dt'], row['odno']) for e in entries):
-    return {'strategy': 'rn', 'how': 'bot', 'label': '1차'}
-  if row['side'] == 'buy' and is_second_fill(row, seconds):
-    return {'strategy': 'rn', 'how': 'inferred', 'label': '2차'}
-  if row['side'] == 'sell' and any(e['filled_dt'] and e['filled_dt'] <= row['ord_dt'] for e in entries):
-    return {'strategy': 'rn', 'how': 'inferred', 'label': '매도'}
-  return {'strategy': None, 'how': None, 'label': '매도' if row['side'] == 'sell' else '매수'}
+  # row: 체결 한 줄(공통 이름). entries · seconds: 같은 계좌 · 같은 종목의 RN 기록 → { strategy, how }
+  buy = row['side'] == 'buy'
+  if buy and any((e['ord_dt'], e['odno']) == (row['ord_dt'], row['order_id']) for e in entries):
+    return {'strategy': 'rn', 'how': 'bot'}
+  if buy and is_second_fill(row, seconds):
+    return {'strategy': 'rn', 'how': 'inferred'}
+  if not buy and any(e['filled_dt'] and e['filled_dt'] <= row['ord_dt'] for e in entries):
+    return {'strategy': 'rn', 'how': 'inferred'}
+  return NO_TAG
+
+def tag_all(rows: list[dict], entries: list[dict], seconds: list[dict]) -> list[dict]:
+  # 여러 종목이 섞인 체결 줄에 꼬리표를 붙인다 (기록은 종목코드 pdno로 나눈다)
+  def of(records, code):
+    return [r for r in records if r['pdno'] == code]
+  return [{**row, **tag_execution(row, of(entries, row['stck_shrn_iscd']), of(seconds, row['stck_shrn_iscd']))} for row in rows]
+
+def marker_label(row: dict) -> str:
+  # 차트 마커 글자: 봇 1차 · RN 2차(추정 또는 사용자 지정) · 매도 · 그 밖의 매수
+  if row['side'] == 'sell':
+    return '매도'
+  if row['strategy'] == 'rn':
+    return '1차' if row['how'] == 'bot' else '2차'
+  return '매수'
 
 def second_view(s: dict) -> dict:
   return {'drop_pct': s['drop_pct'], 'price': s['ord_rsvn_unpr'], 'qty': s['ord_rsvn_qty'], 'end_dt': s['rsvn_end_dt'],
@@ -62,10 +56,11 @@ def entry_view(entry: dict, seconds: list[dict], steps=TAKE_PROFIT_STEPS) -> dic
     'seconds': [second_view(s) for s in mine],
   }
 
-def position_view(entries: list[dict], seconds: list[dict], orders: list[dict]) -> dict:
-  # 한투 체결 줄들(여러 구간을 합친 것)을 날짜순으로 정리하고 기법 꼬리표를 붙인다. 체결 0인 줄은 뺀다
-  rows = sorted((execution_row(o) for o in orders if o.get('tot_ccld_qty')), key=lambda r: (r['ord_dt'], r['ord_tmd']))
-  return {
-    'entries': [entry_view(e, seconds) for e in entries],
-    'executions': [{**r, **tag_execution(r, entries, seconds)} for r in rows],
-  }
+def execution_view(row: dict) -> dict:
+  return {'broker': row['broker'], 'ord_dt': row['ord_dt'], 'ord_tmd': row['ord_tmd'], 'order_id': row['order_id'], 'side': row['side'],
+          'qty': row['qty'], 'amount': row['amount'], 'avg_price': avg_price(row['qty'], row['amount']),
+          'strategy': row['strategy'], 'how': row['how'], 'label': marker_label(row)}
+
+def position_view(entries: list[dict], seconds: list[dict], executions: list[dict]) -> dict:
+  # 한 종목의 RN 기록 + 저장된 체결(날짜순) → 화면 값
+  return {'entries': [entry_view(e, seconds) for e in entries], 'executions': [execution_view(r) for r in executions]}

@@ -1,8 +1,8 @@
 # 실제 수집 없이: 단계 순서와 실패 처리만 확인한다
 from collect.run_all import STEPS, Step, run_steps
 
-def test_steps_run_daily_index_investor_news_then_disclosure():
-  assert [s.module for s in STEPS] == ['collect.incremental', 'collect.index', 'collect.investor', 'collect.news', 'collect.disclosure']
+def test_steps_run_daily_index_investor_executions_news_then_disclosure():
+  assert [s.module for s in STEPS] == ['collect.incremental', 'collect.index', 'collect.investor', 'collect.executions', 'collect.news', 'collect.disclosure']
 
 def test_failed_step_does_not_stop_the_next_ones():
   called = []

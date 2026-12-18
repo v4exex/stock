@@ -55,7 +55,6 @@ function ChartPage() {
   const { code } = useParams()
   const { data, error, loading } = useChart(code)
   const mine = usePosition(code, isAdmin())   // 내 포지션: admin만
-  const positionError = mine.error || mine.position?.error
   return (
     <section className="chart-page">
       <CodeForm key={code} code={code} />
@@ -65,7 +64,7 @@ function ChartPage() {
       {data && (
         <div className="panel chart-panel">
           <ChartHead data={data} />
-          {positionError && <p className="panel-error">{positionError}</p>}
+          {mine.error && <p className="panel-error">{mine.error}</p>}
           <StockChart data={data} position={mine.position} height={data.index ? 650 : 560} />
         </div>
       )}
