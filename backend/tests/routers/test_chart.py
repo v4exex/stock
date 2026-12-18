@@ -16,7 +16,7 @@ def rows_of(bars):
   out, prev = [], None
   for i, (high, low, close) in enumerate(bars):
     out.append({'stck_shrn_iscd': '009150', 'stck_bsop_date': START + timedelta(days=i), 'stck_oprc': close, 'stck_hgpr': high,
-                'stck_lwpr': low, 'stck_clpr': close, 'acml_vol': 1000, 'prdy_vrss': 0 if prev is None else close - prev})
+                'stck_lwpr': low, 'stck_clpr': close, 'acml_vol': 1000, 'acml_tr_pbmn': close * 1000, 'prdy_vrss': 0 if prev is None else close - prev})
     prev = close
   return out
 

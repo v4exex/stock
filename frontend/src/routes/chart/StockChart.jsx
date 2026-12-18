@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { CandlestickSeries, HistogramSeries, LineStyle, createChart } from 'lightweight-charts'
-import { candleData, chartLines, volumeData } from './chartData.js'
+import { CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart } from 'lightweight-charts'
+import { ENVELOPE, candleData, chartLines, envelopeLower, toMillionShort, tradeValueData } from './chartData.js'
 
 // 종목 일봉 차트 (TradingView Lightweight Charts v5, spec/05-차트.md). 차트 메뉴에서는 크게, AI 분석에서는 작게(compact) 쓴다
 // data: GET /api/chart/{code} 응답. 기법의 선(지금은 RN)은 가격선(createPriceLine)으로 그린다
@@ -41,10 +41,20 @@ function addCandles(chart) {
   })
 }
 
-function addVolume(chart) {
-  const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false }, 1)
+function addTradeValue(chart) {
+  // 아래 칸: 거래대금 (백만 원 단위, K · M)
+  const value = chart.addSeries(HistogramSeries, {
+    priceFormat: { type: 'custom', formatter: toMillionShort, minMove: 1 }, priceLineVisible: false, lastValueVisible: false,
+  }, 1)
   chart.panes()[1].setHeight(90)
-  return volume
+  return value
+}
+
+function addEnvelope(chart) {
+  // 엔벨로프(20, 20%) 하단선. 마지막 값 표시 · 십자선 표시는 끈다(가격선 라벨과 겹치지 않게)
+  return chart.addSeries(LineSeries, {
+    color: ENVELOPE.color, lineWidth: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false,
+  })
 }
 
 function drawLines(series, lines) {
@@ -62,7 +72,8 @@ function StockChart({ data, height = 520, compact = false }) {
     const chart = createChart(box.current, chartOptions(compact))
     const candles = addCandles(chart)
     candles.setData(candleData(data.rows))
-    if (!compact) addVolume(chart).setData(volumeData(data.rows, COLORS))
+    if (!compact) addTradeValue(chart).setData(tradeValueData(data.rows))
+    addEnvelope(chart).setData(envelopeLower(data.rows))
     drawLines(candles, chartLines(data, compact))
     chart.timeScale().fitContent()
     return () => chart.remove()

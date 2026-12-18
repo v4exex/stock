@@ -2,28 +2,47 @@
 export const candleData = (rows) =>
   rows.map((r) => ({ time: r.stck_bsop_date, open: r.stck_oprc, high: r.stck_hgpr, low: r.stck_lwpr, close: r.stck_clpr }))
 
-export const volumeData = (rows, colors) =>
+// 아래 칸 거래대금(원). 한 가지 색, 큰 거래대금(1,500억 이상)인 날만 다른 색
+export const TRADE_VALUE = { big: 150_000_000_000, color: 'rgba(141, 141, 153, 0.45)', bigColor: '#9b7bff' }
+export const tradeValueData = (rows) =>
   rows.map((r) => ({
     time: r.stck_bsop_date,
-    value: r.acml_vol,
-    color: r.stck_clpr >= r.stck_oprc ? `${colors.up}66` : `${colors.down}66`,
+    value: r.acml_tr_pbmn,
+    color: r.acml_tr_pbmn >= TRADE_VALUE.big ? TRADE_VALUE.bigColor : TRADE_VALUE.color,
   }))
 
-const won = (n) => n.toLocaleString('ko-KR')
+// 원 → 키움처럼 백만 원 단위에 K · M (1,500억 = 150,000백만 = '150K', 1조 = '1M', 30억 = '3,000')
+const trimZero = (text) => text.replace(/\.0$/, '')
+export function toMillionShort(won) {
+  const million = won / 1_000_000
+  if (million >= 1_000_000) return `${trimZero((million / 1_000_000).toFixed(1))}M`
+  if (million >= 1_000) return `${Math.round(million / 1_000).toLocaleString('ko-KR')}K`
+  return Math.round(million).toLocaleString('ko-KR')
+}
 
-// 그릴 가로선들. 사다리(라운드넘버)는 흐리게, 지금 후보 선과 매수가는 진하게
+// 엔벨로프 하단선: 종가 period일 단순이동평균 × (1 - pct). 앞 period-1일은 평균이 없어 비운다
+export const ENVELOPE = { period: 20, pct: 0.2, color: '#f04452' }
+export function envelopeLower(rows, period = ENVELOPE.period, pct = ENVELOPE.pct) {
+  return rows.slice(period - 1).map((r, i) => {
+    const window = rows.slice(i, i + period)
+    const mean = window.reduce((sum, w) => sum + w.stck_clpr, 0) / period
+    return { time: r.stck_bsop_date, value: mean * (1 - pct) }
+  })
+}
+
+const won = (n) => n.toLocaleString('ko-KR')
+const RN_COLOR = '#e0b341'   // RN선: 캔들(빨강 · 파랑) · 엔벨로프(빨강)와 겹치지 않는 금색
+
+// 그릴 가로선들. 보이는 가격대의 RN선은 모두 같은 모양으로, 지금 후보의 매수가 · 2차 참고가는 따로
 // style: solid · dashed · dotted, label: 오른쪽 축에 값 표시
 export function chartLines(data, compact = false) {
   const rn = data.rn
-  const candidate = rn ? new Set([rn.lower, rn.upper]) : new Set()
-  const ladder = (data.ladder || [])
-    .filter((price) => !candidate.has(price))
-    .map((price) => ({ price, color: 'rgba(255, 255, 255, 0.18)', width: 1, style: 'dotted', label: false, title: compact ? '' : won(price) }))
+  const ladder = (data.ladder || []).map((price) => ({
+    price, color: RN_COLOR, width: 1, style: 'dashed', label: !compact, title: '',   // 선 위 글자 없이 축에 값만
+  }))
   if (!rn) return ladder
   return [
     ...ladder,
-    { price: rn.upper, color: 'rgba(255, 255, 255, 0.45)', width: 1, style: 'dashed', label: !compact, title: `상단 ${won(rn.upper)}` },
-    { price: rn.lower, color: '#e8e8ec', width: 2, style: 'solid', label: !compact, title: `RN ${won(rn.lower)}` },
     { price: rn.zone_price, color: '#f04452', width: 2, style: 'solid', label: true, title: `매수가 ${won(rn.zone_price)}` },
     { price: rn.second_price, color: '#3182f6', width: 1, style: 'dashed', label: !compact, title: `2차 참고 ${won(rn.second_price)}` },
   ]

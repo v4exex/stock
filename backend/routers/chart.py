@@ -14,7 +14,7 @@ from screening.screener import screen_stock
 
 router = APIRouter(prefix='/api/chart', tags=['chart'], dependencies=[Depends(current_role)])
 
-ROW_FIELDS = ('stck_bsop_date', 'stck_oprc', 'stck_hgpr', 'stck_lwpr', 'stck_clpr', 'acml_vol')
+ROW_FIELDS = ('stck_bsop_date', 'stck_oprc', 'stck_hgpr', 'stck_lwpr', 'stck_clpr', 'acml_tr_pbmn')   # 아래 칸은 거래대금
 DEFAULT_DAYS = 250   # 거래일로 1년쯤
 MAX_DAYS = 1500
 
