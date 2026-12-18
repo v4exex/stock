@@ -47,3 +47,26 @@ export function chartLines(data, compact = false) {
     { price: rn.second_price, color: '#3182f6', width: 1, style: 'dashed', label: !compact, title: `2차 참고 ${won(rn.second_price)}` },
   ]
 }
+
+// 지수 일봉(GET /api/chart의 index.rows) → 선 데이터
+export const indexData = (rows) => rows.map((r) => ({ time: r.stck_bsop_date, value: r.bstp_nmix_prpr }))
+
+// 차트 시각(문자열 'YYYY-MM-DD' 또는 { year, month, day }) → 'YYYY-MM-DD'
+const pad = (n) => String(n).padStart(2, '0')
+export const dateKey = (time) => (typeof time === 'string' ? time : `${time.year}-${pad(time.month)}-${pad(time.day)}`)
+
+// 마우스를 올린 날의 정보 (왼쪽 위 표시줄). 날짜 → { date, open, high, low, close, change(전일 대비 비율 · 첫날은 null), value, index }
+export function legendByDate(data) {
+  const indexOf = new Map((data.index?.rows ?? []).map((r) => [r.stck_bsop_date, r.bstp_nmix_prpr]))
+  return new Map(data.rows.map((r, i) => {
+    const prev = data.rows[i - 1]
+    return [r.stck_bsop_date, {
+      date: r.stck_bsop_date, open: r.stck_oprc, high: r.stck_hgpr, low: r.stck_lwpr, close: r.stck_clpr,
+      change: prev ? (r.stck_clpr - prev.stck_clpr) / prev.stck_clpr : null,
+      value: r.acml_tr_pbmn, index: indexOf.get(r.stck_bsop_date) ?? null,
+    }]
+  }))
+}
+
+// 원 → '1,670억' (표시줄용. 1억 미만은 0억)
+export const toEok = (won) => `${Math.round(won / 100_000_000).toLocaleString('ko-KR')}억`

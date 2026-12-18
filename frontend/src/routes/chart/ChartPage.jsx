@@ -24,7 +24,7 @@ function CodeForm({ code }) {
 }
 
 function RnSummary({ rn, close }) {
-  if (!rn) return <p className="chart-rn is-none">지금 RN 후보가 아닙니다. 흐린 점선은 라운드넘버 자리입니다.</p>
+  if (!rn) return null
   const gap = (rn.zone_price - close) / close
   return (
     <p className="chart-rn">
@@ -61,7 +61,7 @@ function ChartPage() {
       {data && (
         <div className="panel chart-panel">
           <ChartHead data={data} />
-          <StockChart data={data} height={560} />
+          <StockChart data={data} height={data.index ? 650 : 560} />
         </div>
       )}
     </section>

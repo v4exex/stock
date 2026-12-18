@@ -44,12 +44,33 @@ def test_endpoint_needs_login_and_checks_code(monkeypatch):
   app.dependency_overrides[get_db] = lambda: None
   monkeypatch.setattr(chart, 'load_daily', lambda db, code: FALLING if code == '009150' else [])
   monkeypatch.setattr(chart, 'name_of', lambda code: '삼성전기')
+  monkeypatch.setattr(chart, 'market_of', lambda code: None)   # 지수는 따로 시험한다 (DB 없음)
   try:
     ok = client.get('/api/chart/009150', headers=auth_header('guest'))
-    assert ok.status_code == 200 and ok.json()['name'] == '삼성전기'
+    assert ok.status_code == 200 and ok.json()['name'] == '삼성전기' and ok.json()['index'] is None
     assert client.get('/api/chart/009150').status_code == 401
     assert client.get('/api/chart/abc', headers=auth_header('admin')).status_code == 400
     missing = client.get('/api/chart/000000', headers=auth_header('admin'))
     assert missing.status_code == 404 and '일봉이 없습니다' in missing.json()['detail']
   finally:
     app.dependency_overrides.clear()
+
+def test_index_chart_follows_market_and_chart_period(monkeypatch):
+  asked = []
+  def fake_load(db, index_code, start, end):
+    asked.append((index_code, start.isoformat(), end.isoformat()))
+    return [{'stck_bsop_date': '2026-01-01', 'bstp_nmix_prpr': 850.5}]
+  monkeypatch.setattr(chart, 'load_index', fake_load)
+  rows = chart.chart_of('009150', FALLING, days=250)['rows']
+  monkeypatch.setattr(chart, 'market_of', lambda code: 'kosdaq')
+  assert chart.index_chart(None, '009150', rows) == {'code': '1001', 'name': '코스닥', 'rows': [{'stck_bsop_date': '2026-01-01', 'bstp_nmix_prpr': 850.5}]}
+  assert asked == [('1001', '2026-01-01', '2026-01-02')]
+  monkeypatch.setattr(chart, 'market_of', lambda code: 'kospi')
+  assert chart.index_chart(None, '009150', rows)['name'] == '코스피'
+
+def test_index_chart_none_without_market_or_rows(monkeypatch):
+  monkeypatch.setattr(chart, 'load_index', lambda db, index_code, start, end: [])
+  monkeypatch.setattr(chart, 'market_of', lambda code: None)
+  assert chart.index_chart(None, '009150', [{'stck_bsop_date': '2026-01-01'}]) is None
+  monkeypatch.setattr(chart, 'market_of', lambda code: 'kospi')
+  assert chart.index_chart(None, '009150', [{'stck_bsop_date': '2026-01-01'}]) is None   # 지수 일봉이 없다

@@ -667,6 +667,28 @@ body {
 .stock-chart {
   width: 100%;
 }
+/* 차트 왼쪽 위 표시줄 (마우스를 올린 날의 시 · 고 · 저 · 종 …). 차트를 가리지 않게 마우스는 통과시킨다 */
+.stock-chart-wrap {
+  position: relative;
+}
+.chart-legend {
+  position: absolute;
+  top: 4px;
+  left: 8px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.chart-legend-date {
+  color: var(--muted);
+}
+.chart-legend-label {
+  color: var(--muted);
+}
 
 /* 아직 만들지 않은 메뉴. Bootstrap의 .placeholder(로딩 상자)와 겹치지 않게 todo- 이름을 쓴다 */
 .todo-title {
