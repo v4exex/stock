@@ -1,5 +1,6 @@
 # 이미지에 넣지 않는다: 비밀(.env · 토큰), 개발 PC의 가상환경 · 캐시
 .env
+.env.*
 .venv
 **/__pycache__
 .pytest_cache
