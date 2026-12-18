@@ -27,6 +27,10 @@ class Settings(BaseSettings):
   ADMIN_PASSWORD_HASH: str | None = None  # admin 비밀번호 해시 (scrypt$…). guest는 비밀번호 없이 들어온다
   AUTH_TOKEN_DAYS: int = 7                # 로그인 유지 기간 (일)
 
+  # 빅카인즈 주간 수집 (호스트 전용). 서버에서는 컨테이너에 넘어가지 않게 backend/.env 대신 .env.bigkinds(chmod 600)에 둔다
+  BIGKINDS_ID: str | None = None
+  BIGKINDS_PW: str | None = None
+
   @field_validator('TRADING_MODE', mode='before')
   @classmethod
   def normalize_mode(cls, value):
@@ -37,7 +41,7 @@ class Settings(BaseSettings):
 
   @field_validator('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'TOTAL_CAPITAL', 'DART_API_KEY', 'KIS_ACCOUNT_NO',
                    'KIS_MOCK_APP_KEY', 'KIS_MOCK_APP_SECRET', 'KIS_MOCK_ACCOUNT_NO', 'TOSS_CLIENT_ID', 'TOSS_CLIENT_SECRET',
-                   'AUTH_SECRET', 'ADMIN_PASSWORD_HASH', mode='before')
+                   'AUTH_SECRET', 'ADMIN_PASSWORD_HASH', 'BIGKINDS_ID', 'BIGKINDS_PW', mode='before')
   @classmethod
   def blank_is_none(cls, value):
     # .env에 `TELEGRAM_CHAT_ID=`처럼 비워 둔 줄은 설정 안 함으로 본다

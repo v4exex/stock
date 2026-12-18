@@ -17,6 +17,9 @@ dependencies = [
 pythonpath = ["."]
 
 [dependency-groups]
+crawl = [
+    "playwright>=1.66.0",
+]
 dev = [
     "pytest>=9.2.0",
 ]
