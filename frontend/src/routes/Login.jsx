@@ -53,7 +53,7 @@ function Login() {
               value={password} onChange={(e) => setPassword(e.target.value)} required />
           </>
         ) : (
-          <p className="login-guest">비밀번호 없이 둘러봅니다. 알림처럼 관리자 전용 메뉴는 보이지 않습니다.</p>
+          <p className="login-guest">비밀번호 없이 모든 메뉴를 둘러봅니다.</p>
         )}
         {error && <p className="login-error" role="alert">{error}</p>}
         <button type="submit" className="btn login-submit" disabled={busy || (needsPassword && !password)}>

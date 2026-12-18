@@ -9,7 +9,8 @@ ZONE_PCT = Decimal('1.04')
 SECOND_BUY_PCT = Decimal('0.80')
 
 ARM_MAX_DAYS = None  # 대기 유효기간(달력일): 마지막 상단 터치 뒤 이 일수를 넘기면 대기가 풀린다. None이면 제한 없음 (6절, 백테스트로 정하는 중)
-CANDIDATE_RANGE = Decimal('0.10')  # 종가에서 zone_price까지 이 비율 이내면 후보 (7절)
+TOUCH_END_DROP = Decimal('0.10')  # 상단 터치 구간이 끝나는 하락률: 저가가 조건 성립가(U × 0.96)보다 이만큼 낮아지면 그 구간이 끝나고, 다시 닿으면 새 구간이다 [사용자, 2026-12-18]
+CANDIDATE_RANGE =Decimal('0.10')  # 종가에서 zone_price까지 이 비율 이내면 후보 (7절)
 REBOUND_PCT = Decimal('0.15')  # 신호 후 최저 저가 대비 고가가 이만큼 오르면 그 선 알림 종료 (7절)
 
 SPLIT_MIN_CHANGE = Decimal('0.20')  # 전날 종가와 그날 기준가(종가 − prdy_vrss)가 이 비율 이상 어긋나면 분할로 본다. 0이면 권리락도 분할 (12절)

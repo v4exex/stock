@@ -88,7 +88,7 @@ def candidate_text(found: dict, live: bool = False, capital: int | None = None) 
     *envelope_lines(found),
     *first_order_lines(found, capital),
     *flow_lines(found),
-    f'상단 -4% 터치 {found["days_since_touch"]}일 전 · 1,500억 거래대금 {found["big_volume_days"]}회',
+    f'상단 -4% 터치 시작 {found["days_since_touch"]}일 전 · 1,500억 거래대금 {found["big_volume_days"]}회',
     *bad_news_lines(found),
   ])
 

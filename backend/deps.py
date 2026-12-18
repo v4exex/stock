@@ -26,6 +26,6 @@ def current_role(authorization: str | None = Header(default=None)) -> str:
     raise HTTPException(status_code=401, detail=str(error))
 
 def admin_only(role: str = Depends(current_role)) -> str:
-  if role != 'admin':
+  if role != 'admin' and not settings.GUEST_FULL_ACCESS:
     raise HTTPException(status_code=403, detail='admin만 볼 수 있습니다')
   return role

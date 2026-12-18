@@ -6,7 +6,7 @@ from screening.daily_clean import drop_halted, since_last_split, split_dates
 from screening.envelope import envelope_fields
 from rn.candidate import Candidate, pick_candidate
 from rn.missed import track_missed
-from rn.state import Candle, last_touch_date, scan
+from rn.state import Candle, latest_touch_start, scan
 
 Row = dict
 
@@ -23,7 +23,7 @@ def is_current(rows: list[Row], as_of: date) -> bool:
   return bool(rows) and rows[-1]['stck_bsop_date'] == as_of and rows[-1]['acml_vol'] > 0
 
 def screen_stock(rows: list[Row]) -> tuple[Candidate | None, int | None, date | None]:
-  # 날짜순 일봉 → (후보 선 하나 또는 None, 마지막 종가, 그 후보 선의 상단을 마지막으로 터치한 날)
+  # 날짜순 일봉 → (후보 선 하나 또는 None, 마지막 종가, 그 후보 선의 상단을 가장 최근에 닿기 시작한 날)
   usable, split_day = _usable_rows(rows)
   if not usable:
     return None, None, None
@@ -33,7 +33,7 @@ def screen_stock(rows: list[Row]) -> tuple[Candidate | None, int | None, date | 
   missed = track_missed(candles, signals)
   close = usable[-1]['stck_clpr']
   candidate = pick_candidate(armed, close, missed)
-  touch = last_touch_date(candles, candidate.upper) if candidate else None
+  touch = latest_touch_start(candles, candidate.upper) if candidate else None
   return candidate, close, touch
 
 def alert_order(found: dict) -> tuple[bool, int, int]:

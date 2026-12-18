@@ -19,4 +19,8 @@ export const clearSession = () => {
 
 export const isAdmin = () => getSession()?.role === 'admin'
 
+// true면 guest도 admin 전용 메뉴 · 화면을 모두 본다 (포트폴리오 시연용). 나중에 false로 닫는다. 서버는 backend/.env의 GUEST_FULL_ACCESS
+export const GUEST_FULL_ACCESS = true
+export const canSeeAdmin = () => GUEST_FULL_ACCESS || isAdmin()
+
 export const ROLE_LABEL = { admin: '관리자', guest: '손님' }

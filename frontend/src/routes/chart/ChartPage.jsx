@@ -1,5 +1,5 @@
 import { useParams } from 'react-router'
-import { isAdmin } from '../session.js'
+import { canSeeAdmin } from '../session.js'
 import CandidatePicker from './CandidatePicker.jsx'
 import InvestorCard from './InvestorCard.jsx'
 import SignalCard from './SignalCard.jsx'
@@ -20,7 +20,7 @@ function RnSummary({ rn, close }) {
       <span className="chart-rn-tag">RN 후보</span>
       {won(rn.lower)}선 (상단 {won(rn.upper)}) · 매수가 <strong>{won(rn.zone_price)}</strong>
       {rn.below ? ' · 이미 매수가 아래' : ` · 종가에서 ${(gap * 100).toFixed(1)}%`}
-      {rn.touch_date && ` · 상단 터치 ${rn.touch_date}`}
+      {rn.touch_date && ` · 상단 터치 시작 ${rn.touch_date}`}
     </p>
   )
 }
@@ -41,8 +41,8 @@ function ChartHead({ data }) {
 function ChartPage() {
   const { code } = useParams()
   const { data, error, loading } = useChart(code)
-  const mine = usePosition(code, isAdmin())   // 내 포지션: admin만
-  const disclosures = useDisclosures(code, isAdmin())   // 악재 공시: admin만
+  const mine = usePosition(code, canSeeAdmin())   // 내 포지션: admin만
+  const disclosures = useDisclosures(code, canSeeAdmin())   // 악재 공시: admin만
   return (
     <section className="chart-page">
       <div className="chart-toolbar">

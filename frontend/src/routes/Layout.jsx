@@ -3,7 +3,7 @@ import { Navigate, NavLink, Outlet, useNavigate } from 'react-router'
 import Logo from './Logo.jsx'
 import { useUnread } from './alerts/useUnread.js'
 import { MENU } from './menu.js'
-import { ROLE_LABEL, clearSession, getSession } from './session.js'
+import { ROLE_LABEL, canSeeAdmin, clearSession, getSession } from './session.js'
 
 // 상단 고정 메뉴 + 본문. 메뉴는 아이폰 탭바처럼 아이콘 위 · 작은 글씨 아래, 지금 메뉴는 꽉 찬 아이콘
 // 휴대폰에서는 메뉴 버튼으로 펼친다 (Bootstrap JS 없이 React 상태로)
@@ -14,8 +14,8 @@ function UnreadBadge({ count }) {
   return <span className="tab-badge" aria-label={`새 알림 ${count}개`}>{count > 99 ? '99+' : count}</span>
 }
 
-function MenuLinks({ role, onPick, unread }) {
-  return MENU.filter((item) => !item.adminOnly || role === 'admin').map((item) => (
+function MenuLinks({ onPick, unread }) {
+  return MENU.filter((item) => !item.adminOnly || canSeeAdmin()).map((item) => (
     <li className="nav-item" key={item.path}>
       <NavLink to={item.path} className="nav-link tab" onClick={onPick}>
         {({ isActive }) => (
@@ -52,7 +52,7 @@ function LoginSlot({ role }) {
 function Layout() {
   const [open, setOpen] = useState(false)
   const session = getSession()
-  const unread = useUnread(session?.role === 'admin')
+  const unread = useUnread(Boolean(session) && canSeeAdmin())
   if (!session) return <Navigate to="/login" replace />
   return (
     <>
@@ -66,7 +66,7 @@ function Layout() {
           </button>
           <nav className={`collapse navbar-collapse ${open ? 'show' : ''}`}>
             <ul className="navbar-nav me-auto">
-              <MenuLinks role={session.role} onPick={() => setOpen(false)} unread={unread} />
+              <MenuLinks onPick={() => setOpen(false)} unread={unread} />
             </ul>
             <LoginSlot role={session.role} />
           </nav>

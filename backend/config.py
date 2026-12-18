@@ -26,6 +26,7 @@ class Settings(BaseSettings):
   AUTH_SECRET: str | None = None          # 토큰 서명 키 (32자 이상 아무 글자). 바꾸면 모두 다시 로그인해야 한다
   ADMIN_PASSWORD_HASH: str | None = None  # admin 비밀번호 해시 (scrypt$…). guest는 비밀번호 없이 들어온다
   AUTH_TOKEN_DAYS: int = 7                # 로그인 유지 기간 (일)
+  GUEST_FULL_ACCESS: bool = True          # True면 guest도 admin 전용 API를 모두 연다 (포트폴리오 시연용). 나중에 .env에 GUEST_FULL_ACCESS=false로 닫는다. 프론트는 session.js의 GUEST_FULL_ACCESS도 함께 바꾼다
 
   # 빅카인즈 주간 수집 (호스트 전용). 서버에서는 컨테이너에 넘어가지 않게 backend/.env 대신 .env.bigkinds(chmod 600)에 둔다
   BIGKINDS_ID: str | None = None

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { isAdmin } from '../session.js'
+import { canSeeAdmin } from '../session.js'
 
 // 대시보드 아래 탭 (spec/01-화면뼈대.md). 지금은 틀만: 탭마다 무엇이 들어올지 설명
 // 원칙: 증권사 앱에서 볼 수 있는 것은 뒤로, 우리 시스템에만 있는 것 위주. adminOnly 탭은 guest에게 보이지 않는다
@@ -26,7 +26,7 @@ const TABS = [
 ]
 
 // 지금 로그인한 사람에게 보일 탭 (guest는 adminOnly 탭을 뺀다)
-const visibleTabs = () => TABS.filter((t) => !t.adminOnly || isAdmin())
+const visibleTabs = () => TABS.filter((t) => !t.adminOnly || canSeeAdmin())
 
 function TabBar({ tabs, active, onPick }) {
   return (

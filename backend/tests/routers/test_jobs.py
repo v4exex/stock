@@ -4,6 +4,7 @@ from datetime import date, datetime
 from fastapi.testclient import TestClient
 
 import routers.jobs as jobs
+from config import settings
 from deps import get_db
 from kis.market_hours import KST
 from main import app
@@ -37,6 +38,16 @@ def test_guest_and_anonymous_are_refused(monkeypatch):
   fake_db(monkeypatch, [])
   try:
     assert client.get('/api/jobs', headers=auth_header('guest')).status_code == 403
+    assert client.get('/api/jobs').status_code == 401
+  finally:
+    app.dependency_overrides.clear()
+
+def test_guest_is_allowed_when_guest_full_access(monkeypatch):
+  use_test_auth(monkeypatch)
+  monkeypatch.setattr(settings, 'GUEST_FULL_ACCESS', True)
+  fake_db(monkeypatch, [])
+  try:
+    assert client.get('/api/jobs', headers=auth_header('guest')).status_code == 200
     assert client.get('/api/jobs').status_code == 401
   finally:
     app.dependency_overrides.clear()

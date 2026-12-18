@@ -77,11 +77,22 @@ def test_continuing_keeps_high_armed_line_when_next_window_is_low():
   signals, _ = scan([Candle(2, 30_000, 20_000)], armed)
   assert 75_000 in [s.lower for s in signals]
 
-def test_last_touch_date_is_latest_day_reaching_arm_price():
-  from rn.state import last_touch_date
+def test_latest_touch_start_is_first_day_of_latest_touch_run():
+  from rn.state import latest_touch_start
+  # 100,000의 -4% = 96,000 이상이 터치. 저가가 96,000의 10% 아래(86,400 이하)로 내려가면 구간이 끝난다
   candles = [Candle(1, 97000, 90000), Candle(2, 90000, 85000), Candle(3, 96000, 88000), Candle(4, 80000, 70000)]
-  assert last_touch_date(candles, 100000) == 3   # 100,000의 -4% = 96,000 이상
-  assert last_touch_date(candles, 150000) is None
+  assert latest_touch_start(candles, 100000) == 3   # 2일째에 끝난 구간 뒤 3일째가 새 구간
+  assert latest_touch_start(candles, 150000) is None
+
+def test_latest_touch_start_stays_at_first_day_while_run_continues():
+  from rn.state import latest_touch_start
+  candles = [Candle(1, 97000, 90000), Candle(2, 94000, 90000), Candle(3, 98000, 92000), Candle(4, 80000, 70000)]
+  assert latest_touch_start(candles, 100000) == 1   # 2일째는 안 닿았지만 10% 넘게 빠지지 않았다 → 같은 구간. 마지막 날 하락은 구간만 끝낸다
+
+def test_latest_touch_start_ignores_old_run():
+  from rn.state import latest_touch_start
+  candles = [Candle(1, 97000, 80000), Candle(2, 90000, 80000), Candle(3, 96000, 90000), Candle(4, 97000, 91000)]
+  assert latest_touch_start(candles, 100000) == 3   # 1일째 구간은 같은 날 저가 80,000으로 끝났다
 
 # ── 대기 유효기간 (ARM_MAX_DAYS) ──
 
