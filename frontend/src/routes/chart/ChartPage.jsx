@@ -1,5 +1,6 @@
 import { useParams } from 'react-router'
 import { isAdmin } from '../session.js'
+import CandidatePicker from './CandidatePicker.jsx'
 import InvestorCard from './InvestorCard.jsx'
 import SignalCard from './SignalCard.jsx'
 import StockChart from './StockChart.jsx'
@@ -44,7 +45,10 @@ function ChartPage() {
   const disclosures = useDisclosures(code, isAdmin())   // 악재 공시: admin만
   return (
     <section className="chart-page">
-      <StockSearch />
+      <div className="chart-toolbar">
+        <StockSearch />
+        <CandidatePicker current={code} />
+      </div>
       {!code && <p className="panel-meta">종목명을 넣거나, 대시보드의 후보 · 추천에서 종목을 누르세요.</p>}
       {loading && <p className="panel-meta">불러오는 중…</p>}
       {error && <p className="panel-error">{error}</p>}

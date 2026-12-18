@@ -147,6 +147,20 @@ class TradeExecution(Base):
   strategy: Mapped[str | None] = mapped_column(String(20), comment='어느 기법의 매매인가: rn · (나중에 다른 기법). 모르면 비어 있다')
   how: Mapped[str | None] = mapped_column(String(10), comment='기법을 어떻게 알았나: bot(봇 주문번호) · inferred(종목 · 날짜 · 가격으로 추정) · manual(사용자가 지정)')
 
+class StrategyCandidate(Base):
+  # 기법별 "마지막 알림 때의 후보 종목". 종목 화면의 기법 콤보박스가 읽는다 [사용자, 2026-12-18]
+  # 후보를 새로 구하는 데 1~2분이 걸려 화면에서 구하지 않고, 봇이 후보 알림(08:40 · 10 · 12 · 14시)을 만들 때 그 결과로 이 기법의 줄을 통째로 덮어쓴다
+  __tablename__ = 'strategy_candidates'
+  __table_args__ = {'comment': '기법별 마지막 후보 알림 때의 후보 종목 (종목 화면 콤보박스용). 알림 때마다 그 기법의 줄 전체를 덮어쓴다'}
+
+  strategy: Mapped[str] = mapped_column(String(20), primary_key=True, comment='기법: rn · (나중에 다른 기법)')
+  stck_shrn_iscd: Mapped[str] = mapped_column(String(12), primary_key=True, comment='종목코드')
+  name: Mapped[str] = mapped_column(String(100), comment='종목명')
+  note: Mapped[str | None] = mapped_column(String(100), comment='콤보박스에 같이 보일 짧은 설명 (RN: 200,000선 · 매수가 208,000)')
+  as_of: Mapped[date] = mapped_column(Date, comment='후보를 구한 기준일 (아침 알림은 직전 확정 일봉일, 장중 알림은 오늘)')
+  source: Mapped[str] = mapped_column(String(10), comment='어느 알림에서: morning(아침) · live(장중)')
+  computed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), comment='후보를 구한 시각')
+
 class Alert(Base):
   # 웹 알림 화면(/alerts)에 모아 볼 알림: 봇 · 서버가 텔레그램으로 보낸 것 중 "행동이 필요하거나 문제가 생긴 것"만 같은 글로 남긴다 [사용자, 2026-12-18]
   # 정상 완료(수집 · 백업 등)는 남기지 않는다(작업 로그 job_runs에 있다). 읽음은 브라우저가 마지막으로 본 id로 센다

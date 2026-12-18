@@ -11,7 +11,8 @@
 
 ### 0. 배포 (12-18 작업이 아직이면)
 - 이 PC: 커밋 · push — **`git status`에 `??`(새 파일)가 남지 않았는지 꼭 본다** (12-18에 새 파일이 커밋에서 빠져 웹 빌드가 세 번 실패)
-- 서버: `bash ~/stock/server/deploy.sh` (마이그레이션 2개: `trade_executions` · `alerts`), 처음 한 번 `docker compose exec bot python -m collect.executions --since 2025-01-01`(과거 체결, 3개월 이전 TR `CTSC9215R`은 아직 실전 미확인)
+- 서버: `bash ~/stock/server/deploy.sh` (마이그레이션 3개), 처음 한 번 `docker compose exec bot python -m collect.executions --since 2025-01-01`(과거 체결, 3개월 이전 TR `CTSC9215R`은 아직 실전 미확인)
+- 마이그레이션은 3개: `trade_executions` · `alerts` · `strategy_candidates`. **종목 화면 RN 후보 콤보박스는 배포 직후 비어 있다** → 텔레그램 "📡 지금 후보 보기"를 한 번 누르거나 다음 후보 알림(08:40 · 10 · 12 · 14시)이 오면 채워진다
 - 확인: 웹 알림(`/alerts`) 숫자 · 16:30 수집 성공 텔레그램이 더는 오지 않는지(실패만) · 장중 후보는 새 종목만 오는지 · 차트 배지 · 악재 공시 체크 · 오른쪽 수급 칸
 
 ### 1. 종목 화면 오른쪽 "매매 판단"을 실제 값으로 (LLM 없음)

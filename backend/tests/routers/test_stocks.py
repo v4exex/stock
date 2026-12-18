@@ -33,3 +33,29 @@ def test_endpoint_needs_login(monkeypatch):
     assert ok.status_code == 200 and ok.json() == [{'code': '009150', 'name': '삼성전기', 'market': '코스피'}]
   finally:
     app.dependency_overrides.clear()
+
+from datetime import date, datetime
+
+from kis.market_hours import KST
+
+def candidate_row(code, name, source='morning'):
+  return {'strategy': 'rn', 'stck_shrn_iscd': code, 'name': name, 'note': '200,000선 · 매수가 208,000', 'as_of': date(2026, 12, 17),
+          'source': source, 'computed_at': datetime(2026, 12, 18, 8, 40, tzinfo=KST)}
+
+def test_candidates_view_groups_by_strategy_and_keeps_empty_ones():
+  view = stocks.candidates_view([candidate_row('009150', '삼성전기'), candidate_row('001570', '금양')])
+  assert view['rn']['label'] == 'RN' and view['rn']['source'] == '아침 알림' and view['rn']['as_of'] == '2026-12-17'
+  assert [i['code'] for i in view['rn']['items']] == ['009150', '001570'] and view['rn']['items'][0]['note'].startswith('200,000선')
+  empty = stocks.candidates_view([], {'rn': 'RN', 'x': '다른 기법'})
+  assert empty['rn']['items'] == [] and empty['x'] == {'label': '다른 기법', 'as_of': None, 'source': None, 'computed_at': None, 'items': []}
+
+def test_candidates_endpoint_needs_login(monkeypatch):
+  use_test_auth(monkeypatch)
+  app.dependency_overrides[get_db] = lambda: None
+  monkeypatch.setattr(stocks, 'load_candidates', lambda db: [candidate_row('009150', '삼성전기', 'live')])
+  try:
+    assert client.get('/api/stocks/candidates').status_code == 401
+    ok = client.get('/api/stocks/candidates', headers=auth_header('guest')).json()
+    assert ok['rn']['items'][0]['name'] == '삼성전기' and ok['rn']['source'] == '장중 알림'
+  finally:
+    app.dependency_overrides.clear()

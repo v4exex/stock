@@ -14,7 +14,7 @@ from telegram import ReplyKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, ContextTypes, MessageHandler, filters
 
 from bot.auto_cancel import auto_cancel_loop, make_live_check
-from bot.candidate_alert import candidate_alert_loop, describe_alert, live_messages, make_live, make_morning, new_alerted, room_for_new
+from bot.candidate_alert import Remember, candidate_alert_loop, describe_alert, live_messages, make_live, make_morning, new_alerted, remember_found, room_for_new
 from bot.job_log import recorded
 from bot.expiry_alert import EXPIRY_AT, make_expiry_check
 from bot.fill_check import make_live_check as make_fill_check
@@ -28,6 +28,7 @@ from kis.market_hours import now_kst
 from screening.service import Screened, screen_live
 from bot.send_candidates import to_markup
 from bot.alert_log import with_alert, with_message_alert
+from bot.candidate_store import save_rn_candidates
 from bot.messages import Message
 
 NOW_BUTTON = '📡 지금 후보 보기'
@@ -45,7 +46,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
   await update.effective_message.reply_text('아래 버튼으로 지금 후보를 볼 수 있습니다.', reply_markup=keyboard())
 
 def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capital: int | None = None,
-                     count_held: Callable[[], set[str]] = fetch_held_codes):
+                     count_held: Callable[[], set[str]] = fetch_held_codes, remember: Remember | None = None):
   async def now(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     if context.bot_data.get('busy'):
       await update.effective_message.reply_text(BUSY_TEXT)
@@ -56,6 +57,7 @@ def make_now_handler(compute: Callable[[], Screened | None] = screen_live, capit
       result = await asyncio.to_thread(compute)  # 동기 함수를 봇이 멈추지 않게 따로 돌린다
       if result is not None:
         remember_sent(context.bot_data, result)  # ✏️ 가격 바꾸기가 알림 정보를 찾을 수 있게 기억한다
+        await asyncio.to_thread(remember_found, remember, result, 'now')   # 종목 화면 콤보박스용: 마지막 조회의 후보로 덮어쓴다
       can_order = await asyncio.to_thread(room_for_new, count_held) if result is not None else True
       await reply_all(update, live_messages(result, capital, can_order))
     except Exception:
@@ -97,11 +99,11 @@ def build_app(token: str, chat_id: int, compute: Callable = screen_live, capital
               count_held: Callable[[], set[str]] = fetch_held_codes, auto_cancel_check: Callable[[], str | None] | None = None,
               fill_check: Callable[[bool], str | None] | None = None, second_check: Callable[[bool], str | None] | None = None,
               expiry_check: Callable[[bool], str | None] | None = None,
-              candidate_alerts: tuple[Callable, Callable] | None = None) -> Application:
+              candidate_alerts: tuple[Callable, Callable] | None = None, remember: Remember | None = None) -> Application:
   post_init = make_post_init(chat_id, auto_cancel_check, fill_check, second_check, expiry_check, candidate_alerts)
   app = Application.builder().token(token).post_init(post_init).post_shutdown(stop_background_tasks).build()
   mine = filters.Chat(chat_id=chat_id)  # 본인 chat_id가 아니면 반응하지 않는다
-  now = make_now_handler(compute, capital, count_held)
+  now = make_now_handler(compute, capital, count_held, remember)
   app.add_handler(CommandHandler('start', start, filters=mine))
   app.add_handler(CommandHandler('now', now, filters=mine))
   app.add_handler(MessageHandler(mine & filters.Regex(f'^{re.escape(NOW_BUTTON)}$'), now))
@@ -123,5 +125,6 @@ if __name__ == '__main__':
             fill_check=recorded('fill_check', make_fill_check(mode)) if ordering else None,
             second_check=recorded('second_orders', in_order(live_cancel_check, live_second_check)) if mode == 'live' else None,
             expiry_check=recorded('expiry', make_expiry_check(mode)) if ordering else None,
-            candidate_alerts=(recorded('morning_candidates', make_morning(settings.TOTAL_CAPITAL, fetch_held_codes, alerted=alerted), describe=describe_alert),
-                              recorded('live_candidates', make_live(settings.TOTAL_CAPITAL, fetch_held_codes, alerted=alerted), describe=describe_alert))).run_polling()
+            candidate_alerts=(recorded('morning_candidates', make_morning(settings.TOTAL_CAPITAL, fetch_held_codes, alerted=alerted, remember=save_rn_candidates), describe=describe_alert),
+                              recorded('live_candidates', make_live(settings.TOTAL_CAPITAL, fetch_held_codes, alerted=alerted, remember=save_rn_candidates), describe=describe_alert)),
+            remember=save_rn_candidates).run_polling()

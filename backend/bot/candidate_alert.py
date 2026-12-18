@@ -93,24 +93,37 @@ def describe_alert(alert: Alert | None) -> tuple[bool, str | None]:
     return False, warnings[0]
   return True, lines[1] if len(lines) > 1 else lines[0]
 
+Remember = Callable[[list[dict], date, str], None]   # (후보 전체, 기준일, 'morning' | 'live') → 종목 화면 콤보박스용으로 저장
+
+def remember_found(remember: Remember | None, result: Screened, source: str) -> None:
+  # 알림에 쓴 후보 전체를 저장한다. 저장이 실패해도 알림은 그대로 보낸다 (저장은 보조다)
+  if remember is None:
+    return
+  try:
+    remember(result.found, result.as_of, source)
+  except Exception as error:
+    print(f'후보 저장 실패 ({source}): {error}', flush=True)
+
 def make_morning(capital: int | None, count_held: Callable[[], set[str]], screen: Callable[[], Screened] = screen_confirmed,
-                 now: Callable[[], datetime] = now_kst, alerted: dict | None = None) -> Compute:
+                 now: Callable[[], datetime] = now_kst, alerted: dict | None = None, remember: Remember | None = None) -> Compute:
   # 아침 알림은 후보 전부를 보내고, 보낸 종목을 오늘 알린 것으로 적는다
   def compute() -> Alert:
     result, today = screen(), now().date()
+    remember_found(remember, result, 'morning')
     if alerted is not None:
       only_new(result, alerted, today)
     return Alert(result._replace(as_of=today), morning_messages(result, today, capital, room_for_new(count_held)))
   return compute
 
 def make_live(capital: int | None, count_held: Callable[[], set[str]], screen: Callable[[], Screened | None] = screen_live,
-              now: Callable[[], datetime] = now_kst, alerted: dict | None = None) -> Compute:
+              now: Callable[[], datetime] = now_kst, alerted: dict | None = None, remember: Remember | None = None) -> Compute:
   # 장중 데이터가 없으면(공휴일) 조용히 넘어간다. alerted가 있으면 오늘 알리지 않은 새 후보만 보내고, 없으면 아무것도 보내지 않는다
   # 버튼이 쓰는 기억(remember_sent)은 전체 결과로 남긴다: 아침 알림의 버튼을 장중에 눌러도 찾을 수 있게
   def compute() -> Alert | None:
     result = screen()
     if result is None:
       return None
+    remember_found(remember, result, 'live')   # 새 후보가 없어 아무것도 안 보내는 때도 최신 후보로 덮어쓴다
     if alerted is None:
       return Alert(result, live_messages(result, capital, room_for_new(count_held)))
     new = only_new(result, alerted, now().date())

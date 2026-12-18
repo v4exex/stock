@@ -639,6 +639,21 @@ body {
   background: #4a2a30;
   color: #9a8a8d;
 }
+/* 종목 찾기 줄: 종목명 검색 + 기법별 후보 콤보박스(기법마다 하나) */
+.chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.candidate-select {
+  width: auto;
+  min-width: 15rem;
+  max-width: 24rem;
+  background-color: var(--panel);
+  border-color: var(--line);
+}
+
 /* 종목 찾기: 칸 아래로 펼쳐지는 추천 목록 */
 .stock-search {
   position: relative;
