@@ -1,29 +1,12 @@
-import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useParams } from 'react-router'
 import { isAdmin } from '../session.js'
 import StockChart from './StockChart.jsx'
+import StockSearch from './StockSearch.jsx'
 import { useChart } from './useChart.js'
 import { usePosition } from './usePosition.js'
 
-// 차트 메뉴 (spec/05-차트.md): /chart/종목코드. 대시보드 후보 · 추천에서 종목을 누르면 여기로 온다
+// 종목 메뉴 (spec/05-차트.md): /chart/종목코드. 종목명으로 찾거나, 대시보드 후보 · 추천에서 종목을 누르면 여기로 온다
 const won = (n) => n.toLocaleString('ko-KR')
-
-function CodeForm({ code }) {
-  const navigate = useNavigate()
-  const [text, setText] = useState(code || '')
-  const submit = (event) => {
-    event.preventDefault()
-    const next = text.trim()
-    if (/^\d{6}$/.test(next)) navigate(`/chart/${next}`)
-  }
-  return (
-    <form className="chart-form" onSubmit={submit}>
-      <input className="form-control chart-input" inputMode="numeric" maxLength={6} placeholder="종목코드 6자리 (예: 009150)"
-        aria-label="종목코드" value={text} onChange={(e) => setText(e.target.value)} />
-      <button type="submit" className="btn chart-go" disabled={!/^\d{6}$/.test(text.trim())}>보기</button>
-    </form>
-  )
-}
 
 function RnSummary({ rn, close }) {
   if (!rn) return null
@@ -57,8 +40,8 @@ function ChartPage() {
   const mine = usePosition(code, isAdmin())   // 내 포지션: admin만
   return (
     <section className="chart-page">
-      <CodeForm key={code} code={code} />
-      {!code && <p className="panel-meta">종목코드를 넣거나, 대시보드의 후보 · 추천에서 종목을 누르세요.</p>}
+      <StockSearch />
+      {!code && <p className="panel-meta">종목명을 넣거나, 대시보드의 후보 · 추천에서 종목을 누르세요.</p>}
       {loading && <p className="panel-meta">불러오는 중…</p>}
       {error && <p className="panel-error">{error}</p>}
       {data && (

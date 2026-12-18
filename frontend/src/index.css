@@ -619,6 +619,51 @@ body {
   background: #4a2a30;
   color: #9a8a8d;
 }
+/* 종목 찾기: 칸 아래로 펼쳐지는 추천 목록 */
+.stock-search {
+  position: relative;
+}
+.stock-search-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin: 0;
+  padding: 0.25rem;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+.stock-search-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+}
+.stock-search-item:hover,
+.stock-search-item.is-active {
+  background: rgba(255, 255, 255, 0.06);
+}
+.stock-search-name {
+  font-weight: 600;
+}
+.stock-search-meta,
+.stock-search-empty {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.stock-search-empty {
+  padding: 0.45rem 0.6rem;
+}
 .chart-panel {
   padding-bottom: 1rem;
 }
