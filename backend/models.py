@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKeyConstraint, Integer, Numeric, String, Text
+from sqlalchemy import BigInteger, Boolean, Date, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -90,6 +90,38 @@ class NewsTitle(Base):
   hts_pbnt_titl_cntt: Mapped[str] = mapped_column(Text, comment='HTS 공시 제목 내용 (기사 제목)')
   news_lrdv_code: Mapped[str | None] = mapped_column(String(8), comment='뉴스 대구분 코드 (H1 등)')
   dorg: Mapped[str | None] = mapped_column(String(40), comment='자료원 (언론사 이름)')
+
+class NewsProvider(Base):
+  # 뉴스 제공 업체(언론사). 한투 · 빅카인즈 기사가 함께 쓴다 (spec/06 "뉴스 테이블 합치기")
+  # 띄어쓰기만 다른 이름(한투 '아시아 경제' · 빅카인즈 '아시아경제')은 한 줄로 본다 (collect/news_store.py의 name_key)
+  __tablename__ = 'news_providers'
+  __table_args__ = {'comment': '뉴스 제공 업체(언론사). news.provider_id가 가리킨다'}
+
+  id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True, comment='일련번호')
+  name: Mapped[str] = mapped_column(String(40), unique=True, comment='언론사 이름 (처음 들어온 표기 그대로)')
+  kis_code: Mapped[str | None] = mapped_column(String(2), comment='한투 뉴스 제공 업체 코드 news_ofer_entp_code (이데일리는 4 · O 두 개가 와서 많이 쓰인 4). 빅카인즈에만 있는 언론사는 비어 있다')
+
+class News(Base):
+  # 종목별 기사 제목: 한투 뉴스(news_title API) + 빅카인즈 엑셀 (spec/06 "뉴스 테이블 합치기", 사용자 결정 12-18)
+  # 출처 두 곳을 합치는 테이블이라 컬럼 이름은 공통 이름을 쓴다(CLAUDE.md "API 이름 그대로"의 예외). 공시는 disclosures에 따로 있다
+  # 기사 하나에 종목이 여럿이면 종목마다 한 줄. 같은 기사를 다시 받으면 (source, source_id, stck_shrn_iscd)로 덮어쓴다
+  __tablename__ = 'news'
+  __table_args__ = (
+    UniqueConstraint('source', 'source_id', 'stck_shrn_iscd', name='uq_news_source_item'),
+    Index('ix_news_code_date', 'stck_shrn_iscd', 'data_dt'),
+    {'comment': '종목별 기사 제목 (한투 뉴스 + 빅카인즈). 테마 · 재료 · 상승 이유 요약용. 기법과 상관없이 모두 함께 쓴다'},
+  )
+
+  id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True, comment='일련번호')
+  source: Mapped[str] = mapped_column(String(10), comment='출처: kis(한투 뉴스) · bigkinds(빅카인즈 엑셀)')
+  source_id: Mapped[str] = mapped_column(String(40), comment='출처의 기사 번호 (한투 cntt_usiq_srno · 빅카인즈 뉴스 식별자)')
+  stck_shrn_iscd: Mapped[str] = mapped_column(String(12), comment='종목코드 (KRX 6자리. 한투는 조회한 종목, 빅카인즈는 제목에서 찾은 종목)')
+  provider_id: Mapped[int | None] = mapped_column(ForeignKey('news_providers.id'), comment='언론사 (news_providers.id)')
+  data_dt: Mapped[date] = mapped_column(Date, comment='작성 일자')
+  data_tm: Mapped[str | None] = mapped_column(String(6), comment='작성 시간 (HHMMSS). 빅카인즈는 뉴스 식별자 가운데에서 꺼낸다')
+  title: Mapped[str] = mapped_column(Text, comment='기사 제목')
+  byline: Mapped[str | None] = mapped_column(String(200), comment='기고자 (빅카인즈만, 한투는 비어 있다)')
+  url: Mapped[str | None] = mapped_column(Text, comment='원문 주소 (빅카인즈만, 한투는 비어 있다)')
 
 class RnEntry(Base):
   # RN존 1차 주문 기록: 1차 주문 한 건당 한 줄 (rn기법.md 12절). KIS가 모르는 정보(어느 선에서 샀는지 · 보유기간)와 낸 주문의 값을 남긴다
