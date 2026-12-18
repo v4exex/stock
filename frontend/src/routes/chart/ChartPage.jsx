@@ -1,5 +1,7 @@
 import { useParams } from 'react-router'
 import { isAdmin } from '../session.js'
+import InvestorCard from './InvestorCard.jsx'
+import SignalCard from './SignalCard.jsx'
 import StockChart from './StockChart.jsx'
 import StockSearch from './StockSearch.jsx'
 import { useChart } from './useChart.js'
@@ -50,7 +52,15 @@ function ChartPage() {
         <div className="panel chart-panel">
           <ChartHead data={data} />
           {mine.error && <p className="panel-error">{mine.error}</p>}
-          <StockChart key={data.code} data={data} position={mine.position} disclosures={disclosures} height={data.index ? 650 : 560} />
+          <div className="chart-body">
+            <div className="chart-main">
+              <StockChart key={data.code} data={data} position={mine.position} disclosures={disclosures} height={data.index ? 650 : 560} />
+            </div>
+            <aside className="chart-side">
+              <SignalCard />
+              <InvestorCard code={data.code} />
+            </aside>
+          </div>
         </div>
       )}
     </section>

@@ -1,7 +1,7 @@
-// 사이트 로고 (시안 비교 중: '/logo-1-red-glass.jpg' · '/logo-2-dark-gold.jpg' · '/logo-3-minimal-candle.jpg')
-const LOGO_SRC = '/logo-2-dark-gold.jpg'
+// 사이트 로고: 4번 시안(레드 3D 반등 + 골드 타점) 적용. 전체 시안 1~6번은 .agents/agy/logo-drafts/ 보관
+const LOGO_SRC = '/logo-4-red-3d.jpg'
 
-function Logo({ size = 48 }) {
+function Logo({ size = 44 }) {
   return (
     <span
       style={{
@@ -11,6 +11,7 @@ function Logo({ size = 48 }) {
         borderRadius: Math.round(size * 0.27),
         overflow: 'hidden',
         flexShrink: 0,
+        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
       }}
     >
       <img
@@ -22,7 +23,6 @@ function Logo({ size = 48 }) {
           width: '100%',
           height: '100%',
           objectFit: 'cover',
-          transform: 'scale(1.25)',
           display: 'block',
         }}
       />

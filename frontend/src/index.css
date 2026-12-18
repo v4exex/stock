@@ -732,6 +732,106 @@ body {
 .stock-chart {
   width: 100%;
 }
+/* 종목 화면: 왼쪽 차트(남는 폭) + 오른쪽 칸(매매 판단 · 수급). 좁은 화면에서는 오른쪽 칸이 차트 아래로 */
+.chart-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 1rem;
+  align-items: start;
+}
+.chart-main {
+  min-width: 0;
+}
+.chart-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+@media (max-width: 991.98px) {
+  .chart-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.side-card {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.02);
+}
+.side-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.side-sample {
+  padding: 0 0.4rem;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.side-unit {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 500;
+}
+.signal-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.signal-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.84rem;
+}
+.signal-label {
+  color: var(--muted);
+}
+.signal-value {
+  font-weight: 600;
+}
+.signal-value.is-good {
+  color: #2fd27a;
+}
+.signal-value.is-warn {
+  color: #ffb020;
+}
+.signal-value.is-bad {
+  color: var(--up);
+}
+.signal-value.is-muted {
+  color: var(--muted);
+}
+.flow-table {
+  width: 100%;
+  margin-bottom: 0.6rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.flow-table:last-child {
+  margin-bottom: 0;
+}
+.flow-table th {
+  padding: 0.2rem 0.25rem;
+  color: var(--muted);
+  font-weight: 500;
+  border-bottom: 1px solid var(--line);
+}
+.flow-table td {
+  padding: 0.18rem 0.25rem;
+}
+.flow-table .num {
+  text-align: right;
+}
 /* 차트 왼쪽 위 표시줄 (마우스를 올린 날의 시 · 고 · 저 · 종 …). 차트를 가리지 않게 마우스는 통과시킨다 */
 .stock-chart-wrap {
   position: relative;

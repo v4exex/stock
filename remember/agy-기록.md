@@ -2,15 +2,14 @@
 
 agy가 한 일을 요약해 쌓는다. **새 기록은 맨 위에.** 모양은 `AGENTS.md`의 "끝낼 때"를 따른다.
 
-## 2026-12-18 · Nano Banana로 사이트 로고 시안 3종 생성
+## 2026-12-18 · Nano Banana로 사이트 로고 시안 생성 (1~6종)
 - 누가 시켰나: 사용자
 - 한 일 · 바꾼 파일:
-  - `.agents/agy/logo-drafts/logo-1-red-glass.jpg`: 레드 글래스(기준선 반등 + 과녁 타점)
-  - `.agents/agy/logo-drafts/logo-2-dark-gold.jpg`: 다크 옵시디언 + 골드 기준선 + 레드 반등
-  - `.agents/agy/logo-drafts/logo-3-minimal-candle.jpg`: 레드 그라데이션 + 상승 바·곡선 미니멀 심볼
-- 정한 것 · 이유: `frontend/`는 건드리지 않고 `.agents/agy/logo-drafts/`에 시안만 저장해 먼저 비교할 수 있게 함
-- 남은 문제: 사용자가 고른 시안을 최종 확정하면 `frontend/public/`의 미사용 시안 정리 및 `index.html` 파비콘 반영 (현재 `Logo.jsx`에 1번 `logo-1-red-glass.jpg` 임시 적용)
-- 관련 문서: `frontend/src/routes/Logo.jsx`
+  - `.agents/agy/logo-drafts/` · `frontend/public/`: 1~3번(여백 포함) 및 소형 아이콘(44px) 최적화 풀블리드 3D 시안 4~6번(`logo-4-red-3d.jpg`, `logo-5-obsidian-bold.jpg`, `logo-6-coral-3d.jpg`) 생성·복사
+  - `frontend/src/routes/Logo.jsx` · `frontend/index.html`: 4번(`logo-4-red-3d.jpg`, 44px)으로 상단 로고 및 파비콘 확정 적용 (나머지 1~6번 시안은 `.agents/agy/logo-drafts/` · `frontend/public/`에 그대로 보관)
+- 정한 것 · 이유: `44px` 축소 시 얇은 선이 뭉개지지 않도록 바깥 여백 없는 풀블리드 + 굵은 3D 심볼로 재설계
+- 남은 문제: 없음 (추후 배포 전 `frontend/public/`의 미사용 시안만 빼고 싶으면 `.agents/agy/logo-drafts/`만 남기면 됨)
+- 관련 문서: `frontend/src/routes/Logo.jsx`, `frontend/index.html`
 
 ## 2026-12-18 · 종목 화면 기획 제안 문서 저장
 - 누가 시켰나: 사용자
