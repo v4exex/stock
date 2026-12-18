@@ -33,16 +33,15 @@ export function envelopeLower(rows, period = ENVELOPE.period, pct = ENVELOPE.pct
 const won = (n) => n.toLocaleString('ko-KR')
 const RN_COLOR = '#e0b341'   // RN선: 캔들(빨강 · 파랑) · 엔벨로프(빨강)와 겹치지 않는 금색
 
-// 그릴 가로선들. 보이는 가격대의 RN선은 모두 같은 모양으로, 지금 후보의 매수가 · 2차 참고가는 따로
-// style: solid · dashed · dotted, label: 오른쪽 축에 값 표시
-export function chartLines(data, compact = false) {
+// 보이는 가격대의 RN선: 모두 같은 모양(금색 점선, 선 위 글자 없이 축에 값만). style: solid · dashed · dotted, label: 오른쪽 축에 값 표시
+export const ladderLines = (data, compact = false) =>
+  (data.ladder || []).map((price) => ({ price, color: RN_COLOR, width: 1, style: 'dashed', label: !compact, title: '' }))
+
+// 지금 RN 후보의 매수가 · 2차 참고가. 후보가 아니면 빈 목록 (화면에서 'RN' 체크를 켰을 때만 그린다)
+export function rnCandidateLines(data, compact = false) {
   const rn = data.rn
-  const ladder = (data.ladder || []).map((price) => ({
-    price, color: RN_COLOR, width: 1, style: 'dashed', label: !compact, title: '',   // 선 위 글자 없이 축에 값만
-  }))
-  if (!rn) return ladder
+  if (!rn) return []
   return [
-    ...ladder,
     { price: rn.zone_price, color: '#f04452', width: 2, style: 'solid', label: true, title: `매수가 ${won(rn.zone_price)}` },
     { price: rn.second_price, color: '#3182f6', width: 1, style: 'dashed', label: !compact, title: `2차 참고 ${won(rn.second_price)}` },
   ]

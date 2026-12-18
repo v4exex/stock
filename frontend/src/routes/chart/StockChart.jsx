@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart, createSeriesMarkers, createTextWatermark } from 'lightweight-charts'
 import ChartLegend from './ChartLegend.jsx'
 import { positionLines, positionMarkers, todayKst } from './positionData.js'
-import { ENVELOPE, candleData, chartLines, dateKey, envelopeLower, indexData, legendByDate, toMillionShort, tradeValueData } from './chartData.js'
+import { ENVELOPE, candleData, dateKey, envelopeLower, indexData, ladderLines, legendByDate, rnCandidateLines, toMillionShort, tradeValueData } from './chartData.js'
 
 // 종목 일봉 차트 (TradingView Lightweight Charts v5, spec/05-차트.md). 차트 메뉴에서는 크게, AI 분석에서는 작게(compact) 쓴다
 // data: GET /api/chart/{code} 응답. 기법의 선(지금은 RN)은 가격선(createPriceLine)으로 그린다
@@ -93,18 +93,29 @@ function addEnvelope(chart) {
 }
 
 function drawLines(series, lines) {
-  for (const line of lines) {
-    series.createPriceLine({
-      price: line.price, color: line.color, lineWidth: line.width, lineStyle: STYLE[line.style],
-      axisLabelVisible: line.label, title: line.title,
-    })
-  }
+  // 만든 가격선들을 돌려준다 (나중에 지울 수 있게)
+  return lines.map((line) => series.createPriceLine({
+    price: line.price, color: line.color, lineWidth: line.width, lineStyle: STYLE[line.style],
+    axisLabelVisible: line.label, title: line.title,
+  }))
+}
+
+// 차트 위 체크: RN 후보일 때만 보인다. 켜면 매수가 · 2차 참고선을 그린다 (기본은 꺼짐)
+function RnToggle({ checked, onChange }) {
+  return (
+    <label className="chart-toggle">
+      <input type="checkbox" className="form-check-input" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+      RN 매수가
+    </label>
+  )
 }
 
 // position: 내 포지션(admin만, 없으면 null) — 체결 마커와 진행 중인 매매의 평단 · 익절 · 2차 예약선
 function StockChart({ data, position = null, height = 520, compact = false }) {
   const box = useRef(null)
   const [hovered, setHovered] = useState(null)   // 마우스를 올린 날 'YYYY-MM-DD' (없으면 마지막 날을 보인다)
+  const [showRn, setShowRn] = useState(false)
+  const candlesRef = useRef(null)
   const legend = useMemo(() => legendByDate(data), [data])
   useEffect(() => {
     const chart = createChart(box.current, chartOptions(compact))
@@ -112,19 +123,33 @@ function StockChart({ data, position = null, height = 520, compact = false }) {
     candles.setData(candleData(data.rows))
     if (!compact) addSubPanes(chart, data)
     addEnvelope(chart).setData(envelopeLower(data.rows))
-    drawLines(candles, chartLines(data, compact))
+    drawLines(candles, ladderLines(data, compact))
     if (position) {
       createSeriesMarkers(candles, positionMarkers(position, data.rows))
       drawLines(candles, positionLines(position, todayKst()))
     }
     chart.timeScale().fitContent()
     chart.subscribeCrosshairMove((param) => setHovered(param.time ? dateKey(param.time) : null))
-    return () => chart.remove()
+    candlesRef.current = candles
+    return () => {
+      candlesRef.current = null
+      chart.remove()
+    }
   }, [data, position, compact])
+  useEffect(() => {
+    // RN 체크: 차트를 다시 만들지 않고 선만 더하고 지운다 (확대 · 끌기 상태가 그대로 남는다)
+    const candles = candlesRef.current
+    if (!candles || !showRn) return undefined
+    const lines = drawLines(candles, rnCandidateLines(data, compact))
+    return () => {
+      if (candlesRef.current === candles) lines.forEach((line) => candles.removePriceLine(line))
+    }
+  }, [showRn, data, position, compact])
   const info = legend.get(hovered) ?? legend.get(data.rows[data.rows.length - 1]?.stck_bsop_date)
   return (
     <div className="stock-chart-wrap">
       {!compact && <ChartLegend info={info} indexName={data.index?.name} />}
+      {data.rn && <RnToggle checked={showRn} onChange={setShowRn} />}
       <div ref={box} className="stock-chart" style={{ height }} />
     </div>
   )

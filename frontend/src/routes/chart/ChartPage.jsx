@@ -65,7 +65,7 @@ function ChartPage() {
         <div className="panel chart-panel">
           <ChartHead data={data} />
           {mine.error && <p className="panel-error">{mine.error}</p>}
-          <StockChart data={data} position={mine.position} height={data.index ? 650 : 560} />
+          <StockChart key={data.code} data={data} position={mine.position} height={data.index ? 650 : 560} />
         </div>
       )}
     </section>

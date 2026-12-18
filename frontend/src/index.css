@@ -689,6 +689,26 @@ body {
 .chart-legend-label {
   color: var(--muted);
 }
+/* 차트 오른쪽 위 체크 (RN 매수가). 가격 축(약 80px)을 피해 그 왼쪽에 둔다 */
+.chart-toggle {
+  position: absolute;
+  top: 4px;
+  right: 84px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 6px;
+  background: rgba(20, 20, 26, 0.75);
+  color: var(--muted);
+  font-size: 0.78rem;
+  cursor: pointer;
+  user-select: none;
+}
+.chart-toggle .form-check-input {
+  margin: 0;
+}
 
 /* 아직 만들지 않은 메뉴. Bootstrap의 .placeholder(로딩 상자)와 겹치지 않게 todo- 이름을 쓴다 */
 .todo-title {
