@@ -3,6 +3,7 @@ import { isAdmin } from '../session.js'
 import StockChart from './StockChart.jsx'
 import StockSearch from './StockSearch.jsx'
 import { useChart } from './useChart.js'
+import { useDisclosures } from './useDisclosures.js'
 import { usePosition } from './usePosition.js'
 
 // 종목 메뉴 (spec/05-차트.md): /chart/종목코드. 종목명으로 찾거나, 대시보드 후보 · 추천에서 종목을 누르면 여기로 온다
@@ -38,6 +39,7 @@ function ChartPage() {
   const { code } = useParams()
   const { data, error, loading } = useChart(code)
   const mine = usePosition(code, isAdmin())   // 내 포지션: admin만
+  const disclosures = useDisclosures(code, isAdmin())   // 악재 공시: admin만
   return (
     <section className="chart-page">
       <StockSearch />
@@ -48,7 +50,7 @@ function ChartPage() {
         <div className="panel chart-panel">
           <ChartHead data={data} />
           {mine.error && <p className="panel-error">{mine.error}</p>}
-          <StockChart key={data.code} data={data} position={mine.position} height={data.index ? 650 : 560} />
+          <StockChart key={data.code} data={data} position={mine.position} disclosures={disclosures} height={data.index ? 650 : 560} />
         </div>
       )}
     </section>

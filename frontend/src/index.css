@@ -754,12 +754,29 @@ body {
 .chart-legend-label {
   color: var(--muted);
 }
-/* 차트 오른쪽 위 체크 (RN 매수가). 가격 축(약 80px)을 피해 그 왼쪽에 둔다 */
-.chart-toggle {
+/* 표시줄 둘째 줄: 그날 체결(매수 주황 · 매도 청록) · 악재 공시(주황 빨강). 한 줄씩 */
+.chart-legend-note {
+  flex-basis: 100%;
+}
+.chart-legend-note.is-buy {
+  color: #ffb020;
+}
+.chart-legend-note.is-sell {
+  color: #2dd4bf;
+}
+.chart-legend-note.is-disclosure {
+  color: #ff8a3d;
+}
+/* 차트 오른쪽 위 체크들 (RN 매수가 · 공시). 가격 축(약 80px)을 피해 그 왼쪽에 둔다 */
+.chart-toggles {
   position: absolute;
   top: 4px;
   right: 84px;
   z-index: 3;
+  display: flex;
+  gap: 0.35rem;
+}
+.chart-toggle {
   display: flex;
   align-items: center;
   gap: 0.35rem;

@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CandlestickSeries, HistogramSeries, LineSeries, LineStyle, createChart, createSeriesMarkers, createTextWatermark } from 'lightweight-charts'
 import ChartLegend from './ChartLegend.jsx'
-import { positionLines, positionMarkers } from './positionData.js'
+import { disclosureMarkers, disclosureNotes, hasDisclosureInRange } from './disclosureData.js'
+import { executionNotes, positionLines, positionMarkers } from './positionData.js'
 import { ENVELOPE, candleData, dateKey, envelopeLower, indexData, ladderLines, legendByDate, rnCandidateLines, toMillionShort, tradeValueData } from './chartData.js'
 
 // 종목 일봉 차트 (TradingView Lightweight Charts v5, spec/05-차트.md). 차트 메뉴에서는 크게, AI 분석에서는 작게(compact) 쓴다
@@ -100,23 +101,37 @@ function drawLines(series, lines) {
   }))
 }
 
-// 차트 위 체크: RN 후보일 때만 보인다. 켜면 매수가 · 2차 참고선을 그린다 (기본은 꺼짐)
-function RnToggle({ checked, onChange }) {
+// 차트 오른쪽 위 체크 (기본은 꺼짐): RN 매수가(RN 후보일 때만) · 공시(admin, 차트 기간에 악재 공시가 있을 때만)
+function ChartToggle({ label, checked, onChange }) {
   return (
     <label className="chart-toggle">
       <input type="checkbox" className="form-check-input" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-      RN 매수가
+      {label}
     </label>
   )
 }
 
-// position: 내 포지션(admin만, 없으면 null) — 체결 마커와 진행 중인 매매의 평단 · 익절 · 2차 예약선
-function StockChart({ data, position = null, height = 520, compact = false }) {
+const byTime = (a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0)
+
+// 표시줄 둘째 줄: 그날 체결 · (공시 체크를 켰으면) 악재 공시
+function notesOf(day, trades, disclosures, showDisclosures) {
+  const tradeNotes = (trades.get(day) ?? []).map((n) => ({ text: n.text, tone: n.side === 'buy' ? 'is-buy' : 'is-sell' }))
+  const discNotes = showDisclosures ? (disclosures.get(day) ?? []).map((text) => ({ text, tone: 'is-disclosure' })) : []
+  return [...tradeNotes, ...discNotes]
+}
+
+// position: 내 포지션(admin만, 없으면 null) — 체결 마커(화살표만)와 진행 중인 매매의 평단 · 익절 · 2차 예약선
+// disclosures: 악재 공시(admin만) — '공시' 체크를 켜면 캔들 위 네모. 무엇인지는 마우스를 올리면 표시줄에
+function StockChart({ data, position = null, disclosures = [], height = 520, compact = false }) {
   const box = useRef(null)
   const [hovered, setHovered] = useState(null)   // 마우스를 올린 날 'YYYY-MM-DD' (없으면 마지막 날을 보인다)
   const [showRn, setShowRn] = useState(false)
+  const [showDisclosures, setShowDisclosures] = useState(false)
   const candlesRef = useRef(null)
+  const markersRef = useRef(null)
   const legend = useMemo(() => legendByDate(data), [data])
+  const trades = useMemo(() => executionNotes(position), [position])
+  const discNotes = useMemo(() => disclosureNotes(disclosures), [disclosures])
   useEffect(() => {
     const chart = createChart(box.current, chartOptions(compact))
     const candles = addCandles(chart)
@@ -124,18 +139,22 @@ function StockChart({ data, position = null, height = 520, compact = false }) {
     if (!compact) addSubPanes(chart, data)
     addEnvelope(chart).setData(envelopeLower(data.rows))
     drawLines(candles, ladderLines(data, compact))
-    if (position) {
-      createSeriesMarkers(candles, positionMarkers(position, data.rows))
-      drawLines(candles, positionLines(position))
-    }
+    markersRef.current = createSeriesMarkers(candles, [])
+    if (position) drawLines(candles, positionLines(position))
     chart.timeScale().fitContent()
     chart.subscribeCrosshairMove((param) => setHovered(param.time ? dateKey(param.time) : null))
     candlesRef.current = candles
     return () => {
       candlesRef.current = null
+      markersRef.current = null
       chart.remove()
     }
   }, [data, position, compact])
+  useEffect(() => {
+    // 마커: 체결(늘) + 악재 공시(체크를 켰을 때). 차트를 다시 만들지 않고 마커만 바꾼다
+    const markers = [...positionMarkers(position, data.rows), ...(showDisclosures ? disclosureMarkers(disclosures, data.rows) : [])]
+    markersRef.current?.setMarkers(markers.sort(byTime))
+  }, [data, position, disclosures, showDisclosures, compact])
   useEffect(() => {
     // RN 체크: 차트를 다시 만들지 않고 선만 더하고 지운다 (확대 · 끌기 상태가 그대로 남는다)
     const candles = candlesRef.current
@@ -146,10 +165,14 @@ function StockChart({ data, position = null, height = 520, compact = false }) {
     }
   }, [showRn, data, position, compact])
   const info = legend.get(hovered) ?? legend.get(data.rows[data.rows.length - 1]?.stck_bsop_date)
+  const canShowDisclosures = !compact && hasDisclosureInRange(disclosures, data.rows)
   return (
     <div className="stock-chart-wrap">
-      {!compact && <ChartLegend info={info} indexName={data.index?.name} />}
-      {data.rn && <RnToggle checked={showRn} onChange={setShowRn} />}
+      {!compact && <ChartLegend info={info} indexName={data.index?.name} notes={info ? notesOf(info.date, trades, discNotes, showDisclosures) : []} />}
+      <div className="chart-toggles">
+        {data.rn && <ChartToggle label="RN 매수가" checked={showRn} onChange={setShowRn} />}
+        {canShowDisclosures && <ChartToggle label="공시" checked={showDisclosures} onChange={setShowDisclosures} />}
+      </div>
       <div ref={box} className="stock-chart" style={{ height }} />
     </div>
   )
