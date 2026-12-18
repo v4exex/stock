@@ -1,5 +1,5 @@
 # 빅카인즈 엑셀을 읽어 제목에 국내 종목이 나온 기사만 news(출처 bigkinds)에 넣는다 (spec/06 "빅카인즈 임포터")
-# 사용: uv run python -m collect.bigkinds              → backend/data/bigkinds/의 .xlsx 모두
+# 사용: uv run python -m collect.bigkinds              → backend/data/bigkinds/inbox/의 .xlsx 모두 (옮기지는 않는다)
 #       uv run python -m collect.bigkinds 파일.xlsx    → 그 파일만
 #       --dry 를 붙이면 저장하지 않고 매핑 결과만 보여 준다
 # 같은 파일을 다시 넣어도 중복되지 않는다 (source, source_id, 종목코드가 같으면 덮어쓴다)
@@ -17,10 +17,11 @@ from database import engine
 from kis.universe import TAIL, download_master, parse_master
 
 DATA_DIR = Path(__file__).resolve().parent.parent / 'data' / 'bigkinds'
+INBOX = DATA_DIR / 'inbox'   # 새로 받은 엑셀. 서버에서는 server/weekly_bigkinds.sh가 넣은 뒤 processed/로 옮긴다
 
 def target_files(args: list[str]) -> list[Path]:
   files = [Path(a) for a in args if not a.startswith('--')]
-  return files or sorted(DATA_DIR.glob('*.xlsx'))
+  return files or sorted(INBOX.glob('*.xlsx'))
 
 def load_names() -> dict[str, str]:
   # 국내 전 종목 {이름: 코드} (한투 마스터 파일, 보통주 · 스팩 제외)
@@ -53,7 +54,7 @@ if __name__ == '__main__':
   dry = '--dry' in sys.argv
   files = target_files(sys.argv[1:])
   if not files:
-    sys.exit(f'엑셀 파일이 없습니다: {DATA_DIR}')
+    sys.exit(f'엑셀 파일이 없습니다: {INBOX}')
   names = load_names()
   print(f'국내 종목 {len(names):,}개로 매핑합니다' + (' (저장하지 않음)' if dry else ''))
   saved = sum(import_file(f, names, dry) for f in files)

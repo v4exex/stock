@@ -3,3 +3,5 @@
 30 16 * * 1-5 bash $HOME/stock/server/daily_collect.sh >> $HOME/logs/collect.log 2>&1
 # 백업: 매일 05:00
 0 5 * * * bash $HOME/stock/server/backup_db.sh >> $HOME/logs/backup.log 2>&1
+# 빅카인즈 엑셀 넣기: 월요일 03:00 (backend/data/bigkinds/inbox → DB → processed)
+0 3 * * 1 bash $HOME/stock/server/weekly_bigkinds.sh >> $HOME/logs/bigkinds.log 2>&1

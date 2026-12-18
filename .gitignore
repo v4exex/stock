@@ -275,4 +275,7 @@ backend/.kis_mock_token.json
 backups/
 
 ### 수동으로 받은 자료 (빅카인즈 엑셀 등). 원본은 서버 HDD /data/bigkinds에 보관, git에는 올리지 않는다 ###
-backend/data/
+backend/data/*
+!backend/data/bigkinds/
+backend/data/bigkinds/*
+!backend/data/bigkinds/수집기록.md

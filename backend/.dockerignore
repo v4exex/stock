@@ -5,3 +5,6 @@
 .pytest_cache
 **/.kis_token.json
 **/.kis_mock_token.json
+
+# 손으로 받은 자료(빅카인즈 엑셀 등): 이미지에 넣지 않는다. 서버 스크립트가 docker compose cp로 넘긴다
+data

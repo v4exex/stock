@@ -18,6 +18,7 @@ JOBS = {
   'second_orders': '2차 예약 · 예약 취소',
   'collect': '데이터 수집',
   'auto_cancel': '체결 알림 · 자동 취소',
+  'bigkinds': '빅카인즈 넣기',
 }
 FAIL_MARKS = ('⚠️', '❌')
 SUMMARY_LIMIT = 300
