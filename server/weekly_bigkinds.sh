@@ -17,6 +17,7 @@ mkdir -p "$INBOX" "$DONE"
 exec 9>"${TMPDIR:-/tmp}/stock_collect.lock"
 if ! flock -n 9; then
   echo "$(date '+%F %T') 수집 · 배포가 돌고 있어 건너뜀"
+  notify "⚠️ [서버] 빅카인즈 넣기 건너뜀: 수집 · 배포가 돌고 있습니다. 파일은 inbox에 남아 있습니다"
   record_job bigkinds fail "건너뜀: 수집 · 배포가 돌고 있음"
   exit 1
 fi
