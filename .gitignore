@@ -279,3 +279,7 @@ backend/data/*
 !backend/data/bigkinds/
 backend/data/bigkinds/*
 !backend/data/bigkinds/수집기록.md
+
+# IDE 설정 (IntelliJ · PyCharm). 사람마다 달라 올리지 않는다
+.idea/
+*.iml

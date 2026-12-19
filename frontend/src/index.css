@@ -1062,3 +1062,39 @@ body {
   font-variant-numeric: tabular-nums;
   margin: 0;
 }
+
+/* 뉴스 · 공시 검색 (spec/08-뉴스공시검색.md): 검색창 · 칩(검색어 · 종류 · 기간) */
+.search-panel {
+  display: grid;
+  gap: 0.75rem;
+  padding-bottom: 1rem;
+}
+.search-form {
+  max-width: 520px;
+}
+.search-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.chip {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  padding: 0.2rem 0.75rem;
+}
+.chip:hover {
+  color: var(--ink);
+}
+.chip.is-active {
+  color: var(--ink);
+  border-color: var(--ink);
+}

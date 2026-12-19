@@ -10,5 +10,6 @@ export const MENU = [
   { path: '/backtest', label: '백테스트', icon: 'bi-rewind', iconActive: 'bi-rewind-fill' },
   { path: '/ai', label: 'AI 분석', icon: 'bi-chat-square-text', iconActive: 'bi-chat-square-text-fill', note: '종목을 꺼내면 오늘 오르거나 내린 이유 · 악재 경고 · 우리 기법 관점(후보 · 보유 · 2차 예약)을 요약하고, 이어서 AI와 이야기합니다.' },
   { path: '/chart', label: '종목', icon: 'bi-building', iconActive: 'bi-building-fill', note: '종목명으로 찾아 일봉 위에 기법의 선과 예약 매수가를 그립니다 (지금은 RN선, 기법이 늘면 함께). 후보 · 추천 목록에서 종목을 누르면 /chart/종목코드로 옵니다. 나중에 수급 등 여러 정보와 AI 요약을 함께 보여 줍니다.' },
+  { path: '/search', label: '뉴스·공시', icon: 'bi-file-earmark-text', iconActive: 'bi-file-earmark-text-fill', adminOnly: true },
   { path: '/jobs', label: '작업 로그', icon: 'bi-clipboard-check', iconActive: 'bi-clipboard-check-fill', adminOnly: true },
 ]
