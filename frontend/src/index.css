@@ -1029,3 +1029,36 @@ body {
   font-size: 0.9rem;
   line-height: 1.5;
 }
+
+/* 백테스트 (spec/07-백테스트.md): 제목 옆 기법 콤보박스 · 설정 · 성과 칸 */
+.bt-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.bt-select {
+  width: auto;
+  min-width: 8rem;
+}
+.bt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+}
+.bt-cell {
+  border-top: 1px solid var(--line);
+  padding-block: 0.6rem;
+}
+.bt-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+.bt-value {
+  font-size: 1.05rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}

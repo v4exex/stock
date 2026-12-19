@@ -2,6 +2,33 @@
 
 agy가 한 일을 요약해 쌓는다. **새 기록은 맨 위에.** 모양은 `AGENTS.md`의 "끝낼 때"를 따른다.
 
+## 2026-12-19 · 기존 뉴스·한투 공시 대비 OpenDART 추가 수집의 실익 검토
+- 누가 시켰나: 사용자
+- 한 일 · 바꾼 파일: 코드 변경 없음 (`backend/theme/bad_disclosure.py` · `spec/06-테마재료.md` · `continue.md` 기준으로 실익 정리)
+- 정한 것 · 이유:
+  - 공시 제목 목록을 전 종목 매일 추가 수집하는 것은 한투 `disclosures`(시각 포함, 주요 수시공시 대부분 포함) + `news`(한투·빅카인즈)와 중복되어 지금 단계에선 가성비가 낮음
+  - OpenDART의 진짜 가치는 ① 유증·CB 등 악재 후보가 걸렸을 때만 상세 API로 배정방식·자금목적·원문 링크를 온디맨드 조회 ② 추후 재무제표 기반 실적 악화 필터 ③ 5% 대량보유·임원 매매 등 금감원 전용 공시에 있음
+- 남은 문제: 없음 (우선순위는 기존대로 `spec/06` 4~6단계 LLM 요약·악재 정밀 판별·테마 태깅이 먼저)
+- 관련 문서: `backend/theme/bad_disclosure.py`, `spec/06-테마재료.md`, `continue.md`
+
+## 2026-12-19 · 기존 공시 테이블(disclosures)과 OpenDART 구조 비교 설명
+- 누가 시켰나: 사용자
+- 한 일 · 바꾼 파일: 코드 변경 없음 (`backend/models.py` · `backend/collect/disclosure.py` · `backend/kis/disclosure.py` · `spec/06-테마재료.md` 확인 후 비교 설명)
+- 정한 것 · 이유:
+  - 현재 `disclosures`는 한투 `news_title`(F·G) 전용 스키마(`cntt_usiq_srno`, `news_ofer_entp_code`, `data_tm` NOT NULL 등)라 OpenDART(`rcept_no`, `corp_code`, 시각 없음, `flr_nm`, `rm`, 상세 API 수치)를 그대로 넣기 어렵고 고유번호 체계가 달라 동일 공시 중복도 발생함
+  - `news`처럼 공통 테이블로 합치는 방법보다, DART의 핵심 장점(원문 링크·5% 지분공시·유증/CB 상세 항목)을 살리고 `CLAUDE.md`의 API 원형 컬럼 원칙을 지키는 **별도 DART 테이블 분리**를 우선 추천함
+- 남은 문제: 없음 (OpenDART 수집 구현 시 Claude/사용자가 테이블 분리 vs 통합 확정)
+- 관련 문서: `backend/models.py`, `backend/collect/disclosure.py`, `spec/06-테마재료.md`
+
+## 2026-12-19 · 성공적인 주식 프로그램의 핵심 도구 분석 및 도입 검토
+- 누가 시켰나: 사용자
+- 한 일 · 바꾼 파일: 코드 변경 없음 (현재 프로젝트 스택 `backend/pyproject.toml` · `frontend/package.json` · `continue.md` 기준으로 업계 검증 도구 비교·추천 답변)
+- 정한 것 · 이유:
+  - 이미 업계 1티어 도구를 다수 사용 중(TradingView Lightweight Charts, PostgreSQL, FastAPI, 한투 Open API, OpenDART, Telegram Bot, Tailscale)임을 확인
+  - 우리 로드맵에 실익이 큰 도구(PostgreSQL `pg_trgm`/`pgvector`, `pandas`/`pandas-ta` 또는 `polars`, `QuantStats`, 한투 WebSocket, Apache ECharts, 규칙→LLM 구조화 파이프라인)와 과유불급인 도구(Backtrader, TimescaleDB, Airflow/Kafka, 비공식 크롤링 메인 의존)를 구분해 제안
+- 남은 문제: 없음 (사용자가 도입할 도구를 선택하면 새 패키지 설치 전 확인 후 진행)
+- 관련 문서: `CLAUDE.md`, `continue.md`, `backend/pyproject.toml`, `frontend/package.json`
+
 ## 2026-12-18 · Nano Banana로 사이트 로고 시안 생성 (1~6종)
 - 누가 시켰나: 사용자
 - 한 일 · 바꾼 파일:
